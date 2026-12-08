@@ -1,10 +1,10 @@
 # BriefReady Backend
 
-Rule based REST API that turns a client request into verified findings, a draft brief, clarification questions, and a readiness summary. Successful analyses are saved to a local SQLite database so the frontend can show history. AI integration is intentionally not enabled; the rule based path works on its own.
+Rule based REST API that turns a client request into verified findings, a draft brief, clarification questions, and a readiness summary. Analyses are processed in memory and are not saved. AI integration is intentionally not enabled; the rule based path works on its own.
 
 ## Requirements and setup
 
-- Node.js 22.5 or newer (uses Node's built-in SQLite module)
+- Node.js 22.5 or newer
 
 ```powershell
 cd backend
@@ -26,24 +26,22 @@ The API listens on `http://localhost:3001` by default. Set `CLIENT_ORIGIN` to th
 }
 ```
 
-The response includes `analysis.confirmed`, `analysis.unclear`, and `analysis.missing`. Every confirmed or unclear item has a quote verified against the original text, plus half-open JavaScript string offsets (`start` inclusive, `end` exclusive). `verifiedQuotes` contains the accepted quote list; invalid quote candidates appear in `rejectedQuotes` and are not placed in confirmed or unclear findings. Missing findings have null quote and offsets. The response includes `analysisId` and `savedAt` after persisting the result.
+The response includes `analysis.confirmed`, `analysis.unclear`, and `analysis.missing`. Every confirmed or unclear item has a quote verified against the original text, plus half-open JavaScript string offsets (`start` inclusive, `end` exclusive). `verifiedQuotes` contains the accepted quote list; invalid quote candidates appear in `rejectedQuotes` and are not placed in confirmed or unclear findings. Missing findings have null quote and offsets. Results are returned directly and are not persisted.
 
-### Saved analysis history
+### Analysis history
 
-- `GET /api/history?limit=20&offset=0` lists saved request snippets and timestamps.
-- `GET /api/history/:id` returns the saved analysis.
-- `DELETE /api/history/:id` permanently deletes that saved request and analysis.
+- `GET /api/history` returns an empty list (`items: []`, `total: 0`).
+- `GET /api/history/:id` and `DELETE /api/history/:id` return 404 because analyses are not stored.
 
-By default, SQLite creates `backend/data/briefready.sqlite`. Override the location with `DATABASE_PATH`. Since client text is now persisted, protect access to this local backend and delete records when they are no longer needed. The project is a single-user local hackathon setup and does not include account-level access control.
+The API does not create or write a database. Analysis input is held only while the request is being processed.
 
 Brief fields only use verified confirmed findings. All other values are `To be confirmed`. Questions are sorted by impact priority (1 highest). Readiness counts all extracted fields and never implies readiness while fields remain incomplete.
 
-`GET /health` returns a small health response. Invalid JSON and bad inputs use a consistent `{ success: false, error: { code, message } }` shape. The analysis API uses Helmet, a configurable rate limit, configurable CORS, and a configurable text limit. Successful analyses are persisted for history; the backend does not log client request bodies. Do not put secrets in frontend code.
+`GET /health` returns a small health response. Invalid JSON and bad inputs use a consistent `{ success: false, error: { code, message } }` shape. The analysis API uses Helmet, a configurable rate limit, configurable CORS, and a configurable text limit. The backend does not log client request bodies. Do not put secrets in frontend code.
 
 ## Backend file guide
 
 - `server.js`: middleware, API mounting, health route, and safe errors.
-- `db/database.js`: SQLite schema and prepared statements for saved analyses/history.
 - `config/index.js`: environment-backed settings and defaults.
 - `routes/analysisRoutes.js`: endpoint declaration.
 - `controllers/analysisController.js`: request validation and HTTP response.
