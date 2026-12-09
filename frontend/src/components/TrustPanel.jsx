@@ -1,0 +1,44 @@
+import React from 'react';
+
+export default function TrustPanel({ trustPanel }) {
+  if (!trustPanel) return null;
+  const { confirmedFields, unclearFields, missingFields, verifiedQuotes, rejectedQuotes, totalExtractedFindings } = trustPanel;
+
+  return (
+    <section className="panel">
+      <h2>Trust panel</h2>
+      <div className="trust">
+        <div className="stat">
+          <div className="value">{totalExtractedFindings}</div>
+          <div className="caption">Points found</div>
+        </div>
+        <div className="stat">
+          <div className="value">{verifiedQuotes}</div>
+          <div className="caption">Quotes found in your text</div>
+        </div>
+        <div className="stat">
+          <div className="value">{rejectedQuotes}</div>
+          <div className="caption">Suggestions set aside (quote not found)</div>
+        </div>
+      </div>
+      <div className="stat-group">
+        <p className="stat-title">Checklist fields</p>
+        <div className="trust">
+          <div className="stat">
+            <div className="value">{confirmedFields}</div>
+            <div className="caption">Confirmed</div>
+          </div>
+          <div className="stat">
+            <div className="value">{unclearFields}</div>
+            <div className="caption">Unclear</div>
+          </div>
+          <div className="stat">
+            <div className="value">{missingFields}</div>
+            <div className="caption">Missing</div>
+          </div>
+        </div>
+        <p className="stat-note">Confirmed, Unclear and Missing counts are per checklist field from the server.</p>
+      </div>
+    </section>
+  );
+}

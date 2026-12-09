@@ -7,13 +7,37 @@ const analysisRoutes = require('./routes/analysisRoutes');
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
+
+const clientOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+const isDev = config.nodeEnv !== 'production';
+
 app.use(helmet());
-app.use(cors({ origin(origin, callback) {
-  if (!origin || config.clientOrigins.includes('*') || config.clientOrigins.includes(origin)) return callback(null, true);
-  return callback(new Error('Origin is not allowed by CORS.'));
-} }));
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin) return callback(null, true);
+    const normalized = origin.replace(/\/+$/, '');
+    const allowed = isDev && normalized === 'http://localhost:5173';
+    if (allowed || clientOrigins.includes('*') || clientOrigins.includes(normalized)) {
+      return callback(null, true);
+    }
+    return callback(new Error('Origin is not allowed by CORS.'));
+  },
+}));
 app.use(express.json({ limit: `${Math.ceil(config.maxRequestTextLength / 1024) + 10}kb` }));
-app.use('/api', rateLimit({ windowMs: config.rateLimitWindowMs, limit: config.rateLimitMax, standardHeaders: 'draft-7', legacyHeaders: false }));
+app.use('/api', rateLimit({
+  windowMs: config.rateLimitWindowMs,
+  limit: config.rateLimitMax,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: (_req, res) => res.status(429).json({
+    success: false,
+    error: { code: 'RATE_LIMITED', message: 'Too many requests. Please wait a minute and try again.' },
+  }),
+}));
 app.get('/', (_req, res) => res.json({
   success: true,
   name: 'BriefReady API',
@@ -21,8 +45,7 @@ app.get('/', (_req, res) => res.json({
   endpoints: {
     health: { method: 'GET', path: '/health' },
     analyze: { method: 'POST', path: '/api/analyze', body: { requestText: 'Your project request goes here' } },
-    history: { method: 'GET', path: '/api/history' }
-  }
+  },
 }));
 app.get('/health', (_req, res) => res.json({ success: true, status: 'ok' }));
 app.use('/api', analysisRoutes);

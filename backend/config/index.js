@@ -11,7 +11,7 @@ module.exports = {
   clientOrigins: (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
     .split(',').map((origin) => origin.trim()).filter(Boolean),
   rateLimitWindowMs: parsePositiveInt(process.env.RATE_LIMIT_WINDOW_MS, 900000),
-  rateLimitMax: parsePositiveInt(process.env.RATE_LIMIT_MAX, 100),
+  rateLimitMax: parsePositiveInt(process.env.RATE_LIMIT_MAX, 300),
   maxRequestTextLength: parsePositiveInt(process.env.MAX_REQUEST_TEXT_LENGTH, 12000),
   aiEnabled: process.env.AI_ENABLED === 'true'
 };

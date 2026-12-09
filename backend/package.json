@@ -9,7 +9,7 @@
     "dev": "nodemon server.js",
     "test": "node --test"
   },
-  "engines": { "node": ">=22.5" },
+  "engines": { "node": ">=20" },
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",

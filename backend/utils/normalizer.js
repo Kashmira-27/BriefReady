@@ -19,7 +19,8 @@ function normalizeWithMap(input) {
     }
     const folded = character.toLocaleLowerCase('en-US');
     for (const unit of folded) {
-      normalized += unit;
+      const ch = unit === '\u2019' || unit === '\u2018' ? "'" : unit;
+      normalized += ch;
       startMap.push(i);
       endMap.push(i + 1);
     }
@@ -33,8 +34,4 @@ function normalizeWithMap(input) {
   return { normalized, startMap, endMap };
 }
 
-function normalizeText(input) {
-  return String(input).normalize('NFKC').replace(/\s+/gu, ' ').trim().toLocaleLowerCase('en-US');
-}
-
-module.exports = { normalizeText, normalizeWithMap };
+module.exports = { normalizeWithMap };
