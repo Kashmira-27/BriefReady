@@ -14,14 +14,20 @@ function analyzeText(originalText) {
 
   // Compute checklist from accepted findings, keyed by checklist field
   const fieldStatus = {};
+  const confirmedValues = {};
   for (const field of fields) {
     fieldStatus[field] = { status: 'MISSING', value: 'To be confirmed' };
+    confirmedValues[field] = [];
   }
 
   for (const item of accepted) {
     if (!item.field || !fieldStatus[item.field]) continue;
     if (item.label === 'CONFIRMED') {
-      fieldStatus[item.field] = { status: 'CONFIRMED', value: item.text };
+      const list = confirmedValues[item.field];
+      if (!list.some((existing) => existing.toLowerCase() === item.text.toLowerCase())) {
+        list.push(item.text);
+      }
+      fieldStatus[item.field] = { status: 'CONFIRMED', value: list.join('; ') };
     } else if (item.label === 'UNCLEAR' && fieldStatus[item.field].status === 'MISSING') {
       fieldStatus[item.field] = { status: 'UNCLEAR', value: 'To be confirmed' };
     }

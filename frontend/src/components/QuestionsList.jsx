@@ -8,6 +8,13 @@ export default function QuestionsList({ questions }) {
     setEdits({});
   }, [questions]);
 
+  const handleChange = useCallback(
+    (index, value) => {
+      setEdits((prev) => ({ ...prev, [index]: value }));
+    },
+    []
+  );
+
   if (!questions || questions.length === 0) return null;
 
   const questionText = (index) => {
@@ -18,13 +25,6 @@ export default function QuestionsList({ questions }) {
   const allText = questions
     .map((item, i) => `${i + 1}. ${questionText(i)}`)
     .join('\n');
-
-  const handleChange = useCallback(
-    (index, value) => {
-      setEdits((prev) => ({ ...prev, [index]: value }));
-    },
-    []
-  );
 
   return (
     <section className="panel questions">

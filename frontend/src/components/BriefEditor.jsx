@@ -8,27 +8,26 @@ export default function BriefEditor({ brief, checklist, onChange }) {
     setEdits({});
   }, [checklist ? JSON.stringify(checklist) : JSON.stringify(brief)]);
 
-  const useChecklist = Array.isArray(checklist) && checklist.length > 0;
-
-  const rawValueFor = (key) => {
-    if (edits[key] !== undefined) return edits[key];
-    return items.find((item) => item.key === key).value;
-  };
-
-  const valueFor = (key) => {
-    const text = rawValueFor(key);
-    const str = Array.isArray(text) ? text.join(', ') : String(text == null ? '' : text);
-    return str.trim() ? str : 'To be confirmed';
-  };
+  const handleChange = useCallback((key, value) => {
+    setEdits((prev) => ({ ...prev, [key]: value }));
+  }, []);
 
   const handleBlur = useCallback(
-    (key) => {
-      setEdits((prev) => ({ ...prev, [key]: 'To be confirmed' }));
-      onChange(key, 'To be confirmed');
+    (key, currentValue) => {
+      const str = Array.isArray(currentValue)
+        ? currentValue.join(', ')
+        : String(currentValue == null ? '' : currentValue);
+      if (!str.trim()) {
+        setEdits((prev) => ({ ...prev, [key]: 'To be confirmed' }));
+        onChange(key, 'To be confirmed');
+      } else {
+        onChange(key, str);
+      }
     },
     [onChange]
   );
 
+  const useChecklist = Array.isArray(checklist) && checklist.length > 0;
   if (!useChecklist && !brief) return null;
 
   const items = useChecklist
@@ -39,25 +38,27 @@ export default function BriefEditor({ brief, checklist, onChange }) {
         value: brief[key],
       }));
 
-  const resolved = items.reduce((acc, item) => {
-    acc[item.key] = valueFor(item.key);
-    return acc;
-  }, {});
+  const rawValueFor = (key) => {
+    if (edits[key] !== undefined) return edits[key];
+    const item = items.find((entry) => entry.key === key);
+    return item ? item.value : '';
+  };
+
+  const displayValueFor = (key) => {
+    const text = rawValueFor(key);
+    const str = Array.isArray(text) ? text.join(', ') : String(text == null ? '' : text);
+    if (edits[key] !== undefined) return str;
+    return str.trim() ? str : 'To be confirmed';
+  };
+
+  const copyValueFor = (key) => {
+    const str = displayValueFor(key);
+    return str.trim() ? str : 'To be confirmed';
+  };
 
   const briefText = items
-    .map((item) => {
-      const label = item.label;
-      const text = Array.isArray(resolved[item.key]) ? resolved[item.key].join(', ') : String(resolved[item.key] == null ? '' : resolved[item.key]);
-      return `${label}: ${text}`;
-    })
+    .map((item) => `${item.label}: ${copyValueFor(item.key)}`)
     .join('\n');
-
-  const handleChange = useCallback(
-    (key, value) => {
-      setEdits((prev) => ({ ...prev, [key]: value }));
-    },
-    []
-  );
 
   return (
     <section className="panel">
@@ -71,9 +72,9 @@ export default function BriefEditor({ brief, checklist, onChange }) {
           <label className="field-label" htmlFor={`brief-${item.key}`}>{item.label}</label>
           <textarea
             id={`brief-${item.key}`}
-            value={valueFor(item.key)}
+            value={displayValueFor(item.key)}
             onChange={(e) => handleChange(item.key, e.target.value)}
-            onBlur={() => handleBlur(item.key)}
+            onBlur={(e) => handleBlur(item.key, e.target.value)}
             rows={2}
           />
         </div>

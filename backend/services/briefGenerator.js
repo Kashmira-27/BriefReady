@@ -29,18 +29,18 @@ function generateBrief(accepted, type) {
   const purpose = deliverables.length ? `Create ${deliverables[0]}` : 'To be confirmed';
 
   return {
-    projectName: 'To be confirmed',
+    projectName: first(values(confirmed, 'company_name')),
     projectPurpose: purpose,
     deliverables: deliverables.length ? deliverables : 'To be confirmed',
     features: values(confirmed, 'features').length ? values(confirmed, 'features') : 'To be confirmed',
     targetAudience: 'To be confirmed',
-    designRequirements: 'To be confirmed',
+    designRequirements: first(values(confirmed, 'design')),
     contentResponsibility: first(values(confirmed, 'content')),
     deadline,
     budget: values(confirmed, 'budget').length ? values(confirmed, 'budget')[0] : 'To be confirmed',
     numberOfPages: values(confirmed, 'pages').length ? values(confirmed, 'pages')[0] : 'To be confirmed',
     revisionRounds: values(confirmed, 'revisions').length ? values(confirmed, 'revisions')[0] : 'To be confirmed',
-    definitionOfDone: 'To be confirmed',
+    definitionOfDone: first(values(confirmed, 'definition_of_done')),
   };
 }
 

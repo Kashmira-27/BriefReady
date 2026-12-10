@@ -1,4 +1,4 @@
-const { maxRequestTextLength } = require('../config');
+const { maxRequestTextLength, nodeEnv } = require('../config');
 const { analyzeText } = require('../services/textAnalyzer');
 
 function analyzeRequest(req, res) {
@@ -18,7 +18,9 @@ function analyzeRequest(req, res) {
   }
   catch (error) {
     req.log?.error?.(error);
-    return res.status(500).json({ success: false, error: { code: 'ANALYSIS_FAILED', message: 'The request could not be analyzed.' } });
+    if (nodeEnv !== 'production') console.error(error);
+    const detail = nodeEnv !== 'production' && error?.message ? ` (${error.message})` : '';
+    return res.status(500).json({ success: false, error: { code: 'ANALYSIS_FAILED', message: `The request could not be analyzed.${detail}` } });
   }
 }
 

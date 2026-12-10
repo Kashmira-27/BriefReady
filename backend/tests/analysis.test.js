@@ -413,3 +413,87 @@ test('API validation: invalid JSON, unknown route, empty text, over-limit, no hi
     });
   });
 });
+
+
+test('handles varied custom requests outside the 5 examples', () => {
+  // 1. Mobile app with login, tracking, UPI payment, INR budget, exact date
+  const mobileReq = 'I need a mobile app for food delivery with user login, live order tracking, and UPI payment. Budget is 50000 INR and I need it by 25 May.';
+  const mobileRes = analyzeText(mobileReq);
+  checkQuotes(mobileReq, mobileRes.analysis);
+  assert.equal(mobileRes.unmappedFindings.length, 0);
+  const mobileChecklist = Object.fromEntries(mobileRes.checklist.map((c) => [c.key, c]));
+  assert.equal(mobileChecklist.deliverable.status, 'CONFIRMED');
+  assert.equal(mobileChecklist.deliverable.value, 'mobile app for food delivery');
+  assert.equal(mobileChecklist.features.status, 'CONFIRMED');
+  assert.match(mobileChecklist.features.value, /user login/i);
+  assert.match(mobileChecklist.features.value, /live order tracking/i);
+  assert.match(mobileChecklist.features.value, /UPI payment/i);
+  assert.equal(mobileChecklist.budget.status, 'CONFIRMED');
+  assert.equal(mobileChecklist.deadline.status, 'CONFIRMED');
+
+  // 2. E-commerce store with $ budget and vague deadline/design
+  const storeReq = 'Build an e-commerce store for handmade jewelry with shopping cart, filters, and Stripe checkout. Clean look, around $1500, launch next month.';
+  const storeRes = analyzeText(storeReq);
+  checkQuotes(storeReq, storeRes.analysis);
+  assert.equal(storeRes.unmappedFindings.length, 0);
+  const storeChecklist = Object.fromEntries(storeRes.checklist.map((c) => [c.key, c]));
+  assert.equal(storeChecklist.deliverable.status, 'CONFIRMED');
+  assert.equal(storeChecklist.deliverable.value, 'e-commerce store for handmade jewelry');
+  assert.equal(storeChecklist.budget.status, 'CONFIRMED');
+  assert.equal(storeChecklist.budget.value, '$1500');
+  assert.equal(storeChecklist.deadline.status, 'UNCLEAR');
+  assert.equal(storeChecklist.design.status, 'UNCLEAR');
+
+  // 3. Detailed logo request with company name, usage, formats, concepts, revisions
+  const logoReq = 'I need a logo for my cafe called Bean & Leaf. Use it on packaging and Instagram. Send SVG and PNG files, 3 concepts, 2 revisions, budget Rs 8000, by 5 May.';
+  const logoRes = analyzeText(logoReq);
+  checkQuotes(logoReq, logoRes.analysis);
+  assert.equal(logoRes.unmappedFindings.length, 0);
+  const logoChecklist = Object.fromEntries(logoRes.checklist.map((c) => [c.key, c]));
+  assert.equal(logoChecklist.company_name.status, 'CONFIRMED');
+  assert.equal(logoChecklist.company_name.value, 'Bean & Leaf');
+  assert.equal(logoChecklist.file_formats.status, 'CONFIRMED');
+  assert.equal(logoChecklist.concepts.status, 'CONFIRMED');
+  assert.equal(logoChecklist.revisions.status, 'CONFIRMED');
+  assert.equal(logoChecklist.budget.status, 'CONFIRMED');
+  assert.equal(logoChecklist.deadline.status, 'CONFIRMED');
+
+  // 4. Custom novel project idea outside predefined deliverable keywords
+  const customReq = 'We want to build an expense splitter for roommates with receipt scanning, group balances, and dark theme. Done when users can settle balances.';
+  const customRes = analyzeText(customReq);
+  checkQuotes(customReq, customRes.analysis);
+  assert.equal(customRes.unmappedFindings.length, 0);
+  const customChecklist = Object.fromEntries(customRes.checklist.map((c) => [c.key, c]));
+  assert.equal(customChecklist.deliverable.status, 'CONFIRMED');
+  assert.equal(customChecklist.deliverable.value, 'expense splitter for roommates');
+  assert.equal(customChecklist.features.status, 'CONFIRMED');
+  assert.match(customChecklist.features.value, /receipt scanning/i);
+  assert.match(customChecklist.features.value, /group balances/i);
+  assert.equal(customChecklist.design.status, 'CONFIRMED');
+  assert.equal(customChecklist.definition_of_done.status, 'CONFIRMED');
+
+  // 5. Missing deliverable triggers deliverable question first
+  const vagueReq = 'Need something ASAP, budget is $500.';
+  const vagueRes = analyzeText(vagueReq);
+  checkQuotes(vagueReq, vagueRes.analysis);
+  assert.equal(vagueRes.questions[0].field, 'deliverable');
+});
+
+
+test('analyzes product/startup descriptions like TerraPod', () => {
+  const req = 'TerraPod is a startup that develops smart indoor gardening kits for people living in apartments. Its products include self-watering plant pots, automated irrigation systems, soil moisture sensors, and compact vertical gardens. The products help people grow herbs, vegetables, and decorative plants without requiring gardening experience.';
+  const res = analyzeText(req);
+  checkQuotes(req, res.analysis);
+  assert.equal(res.unmappedFindings.length, 0);
+  const checklist = Object.fromEntries(res.checklist.map((c) => [c.key, c]));
+  assert.equal(checklist.deliverable.status, 'CONFIRMED');
+  assert.match(checklist.deliverable.value, /smart indoor gardening kits/i);
+  assert.equal(checklist.features.status, 'CONFIRMED');
+  assert.match(checklist.features.value, /self-watering plant pots/i);
+  assert.match(checklist.features.value, /automated irrigation systems/i);
+  assert.match(checklist.features.value, /soil moisture sensors/i);
+  assert.match(checklist.features.value, /compact vertical gardens/i);
+  const qText = res.questions.map((q) => q.question).join(' | ');
+  assert.match(qText, /smart indoor gardening kits/i);
+  assert.match(qText, /self-watering plant pots/i);
+});
