@@ -46,7 +46,7 @@ export default function RequestInput({ value, onChange, onReview, onExample, loa
           )}
         </button>
       </div>
-      <p className="note">Nothing is stored. Your text is only used to produce this review.</p>
+      <p className="note">Only the text pasted here is analyzed, so include any earlier conversation details that matter. Nothing is stored.</p>
     </section>
   );
 }

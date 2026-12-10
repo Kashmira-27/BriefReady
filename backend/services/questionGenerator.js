@@ -1,6 +1,7 @@
 const PRIORITY_ORDER = {
   website: ['deliverable', 'deadline', 'budget', 'pages', 'features', 'design', 'content', 'domain_hosting', 'revisions', 'definition_of_done'],
   logo: ['deliverable', 'deadline', 'budget', 'usage', 'company_name', 'design', 'file_formats', 'concepts', 'revisions'],
+  problem: ['deliverable', 'definition_of_done', 'target_audience', 'deadline', 'budget', 'problems', 'company_name'],
   generic: ['deliverable', 'deadline', 'budget', 'features', 'design', 'content', 'revisions', 'definition_of_done'],
 };
 
@@ -37,20 +38,39 @@ function shortenPhrase(text, maxWords = 6) {
   return sliced.join(' ');
 }
 
-function toClientSubject(deliverables, type) {
+function formatSingleSubject(raw) {
+  const formatted = shortenPhrase(raw, 6)
+    .replace(/\bmy\b/gi, 'your')
+    .replace(/\bour\b/gi, 'your');
+  if (/^your\b/i.test(formatted)) return formatted;
+  if (/\b(?:your|website|site|logo|app|store|dashboard|portal|platform|software|system|tool|bot|script)\b/i.test(formatted)) {
+    return `the ${formatted}`;
+  }
+  return formatted;
+}
+
+function toClientSubject(deliverables, type, accepted = []) {
   if (!deliverables.length) {
     if (type === 'website') return 'the website';
     if (type === 'logo') return 'the logo';
+    if (type === 'problem') {
+      const companies = getConfirmedValues(accepted, 'company_name');
+      if (companies.length) return companies[0];
+      const offerings = getConfirmedValues(accepted, 'offering');
+      if (offerings.length) return shortenPhrase(offerings[0], 5);
+    }
     return 'this project';
   }
-  let raw = shortenPhrase(deliverables[0], 6)
-    .replace(/\bmy\b/gi, 'your')
-    .replace(/\bour\b/gi, 'your');
-  if (/^your\b/i.test(raw)) return raw;
-  if (/\b(?:your|website|site|logo|app|store|dashboard|portal|platform|software|system|tool|bot|script)\b/i.test(raw)) {
-    return `the ${raw}`;
+  if (deliverables.length === 1) {
+    return formatSingleSubject(deliverables[0]);
   }
-  return raw;
+  const parts = deliverables.slice(0, 2).map((d) => shortenPhrase(d, 5).replace(/\b(?:my|our)\b/gi, 'your'));
+  return `the ${parts[0]} and ${parts[1]}`;
+}
+
+function toWebsiteSubject(deliverables, fallbackSubject) {
+  const webDeliverable = deliverables.find((d) => /\b(?:website|web\s*site|web\s*page|webpage|landing\s*page|site|store|shop)\b/i.test(d));
+  return webDeliverable ? formatSingleSubject(webDeliverable) : fallbackSubject;
 }
 
 function needsDeliverableClarification(deliverables, type) {
@@ -76,7 +96,7 @@ function buildFeatureQuestion(accepted, type, subject, features) {
 
   if (features.length > 0 && type !== 'logo') {
     if (/\b(?:payment|payments|checkout|upi|stripe|razorpay|paypal|billing|invoic)\b/.test(joinedFeatures)) {
-      return `Which payment methods, currencies, and gateways should ${subject} support (and are refunds or invoices needed)?`;
+      return 'Which payment methods do you need to accept (for example cards, UPI, PayPal)?';
     }
     if (/\b(?:booking|bookings|appointment|appointments|reservation|reservations|table\s+booking|schedul)\b/.test(joinedFeatures)) {
       return `How should bookings work for ${subject} (available time slots, confirmations, cancellations, or capacity limits)?`;
@@ -98,9 +118,9 @@ function buildFeatureQuestion(accepted, type, subject, features) {
   }
 
   if (type === 'website') {
-    return `What should ${subject} be able to do (for example a contact form, bookings, or online orders)?`;
+    return `What functions should ${subject} support?`;
   }
-  return `What key features or actions should ${subject} support (for example user login, forms, payments, or notifications)?`;
+  return `What key features or actions should ${subject} support?`;
 }
 
 function buildQuestion(key, accepted, type, statusByField, subject, deliverables, features) {
@@ -109,44 +129,66 @@ function buildQuestion(key, accepted, type, statusByField, subject, deliverables
   const unclearDesign = getUnclearQuotes(accepted, 'design');
   const unclearContent = getUnclearQuotes(accepted, 'content');
   const unclearDomain = getUnclearQuotes(accepted, 'domain_hosting');
+  const problems = getConfirmedValues(accepted, 'problems');
+  const webSubject = toWebsiteSubject(deliverables, subject);
 
   switch (key) {
     case 'deliverable':
+      if (type === 'problem') {
+        const problemHint = problems.length ? ` (such as ${problems.slice(0, 2).join(' and ')})` : '';
+        return `What type of solution or deliverable does ${subject} need to fix these issues${problemHint} (for example a website redesign, delivery tracking, marketing plan, or operations change)?`;
+      }
+      if (features.some((feature) => /\bcontact form\b/i.test(feature)) && features.some((feature) => /\bpayments?\b/i.test(feature))) {
+        return 'You mentioned a contact form and payments. Is this a website, a mobile app, or something else?';
+      }
       if (deliverables.length > 0) {
         return `What would you like built for ${subject} (for example a website, mobile app, product showcase, or branding)?`;
       }
-      return 'What would you like built (for example a website, mobile app, logo, or software)?';
+      return 'What would you like built for this project?';
 
     case 'deadline':
+      if (type === 'logo') {
+        if (unclearDeadline.length > 0) {
+          return `You mentioned ${joinQuoted(unclearDeadline, 1)} — when do you need it by?`;
+        }
+        return 'When do you need it by?';
+      }
       if (unclearDeadline.length > 0) {
         return `You mentioned ${joinQuoted(unclearDeadline, 2)} — what is the exact target delivery date for ${subject}?`;
       }
       return `What is the exact deadline date for ${subject}?`;
 
     case 'budget':
+      if (type === 'logo') {
+        if (unclearBudget.length > 0) {
+          return `You mentioned ${joinQuoted(unclearBudget, 1)} — what's your budget range?`;
+        }
+        return "What's your budget range?";
+      }
       if (unclearBudget.length > 0) {
         return `You noted ${joinQuoted(unclearBudget, 1)} — what approximate budget range do you have in mind for ${subject}?`;
       }
       return `What is your budget range for ${subject}?`;
 
     case 'pages':
-      return `Which pages do you want on ${subject} (for example Home, About, Services, Contact)?`;
+      return `Which pages do you want on ${webSubject} (for example Home, About, Services, Contact)?`;
 
     case 'features':
-      return buildFeatureQuestion(accepted, type, subject, features);
+      return buildFeatureQuestion(accepted, type, type === 'website' ? webSubject : subject, features);
 
     case 'design':
       if (type === 'logo') {
         if (unclearDesign.length > 0) {
-          return `What does ${joinQuoted(unclearDesign)} look like to you, and can you share two or three logos you like?`;
+          return `What does ${joinQuoted(unclearDesign)} mean to you? Can you share two or three logos you like, and what you like about them? Any preferred colors or fonts?`;
         }
-        return `Can you share two or three logos you like for ${subject}?`;
+        return 'Can you share two or three logos you like, and what you like about them? Any preferred colors or fonts?';
       }
       if (type === 'website') {
+        const hasMultiple = deliverables.length > 1;
         if (unclearDesign.length > 0) {
-          return `What does ${joinQuoted(unclearDesign)} mean visually for ${subject}, and can you share two or three websites whose look you like?`;
+          return `What does ${joinQuoted(unclearDesign)} mean visually for ${subject}, and can you share two or three ${hasMultiple ? 'examples' : 'websites'} whose look you like?`;
         }
-        return `Can you share two or three websites whose look you like for ${subject}?`;
+        return `Can you share two or three ${hasMultiple ? 'examples' : 'websites'} whose look you like for ${subject}?`;
       }
       if (unclearDesign.length > 0) {
         return `What does ${joinQuoted(unclearDesign)} look like for ${subject}, and can you share two or three examples you like?`;
@@ -157,34 +199,50 @@ function buildQuestion(key, accepted, type, statusByField, subject, deliverables
       return `Where will ${subject} be used (web, print, packaging, social media, or all of these)?`;
 
     case 'company_name':
-      return 'What is the company name, and are there colours or fonts you prefer?';
+      return 'What exact name or text should appear on the logo?';
 
     case 'content':
       if (unclearContent.length > 0) {
         return `You mentioned ${joinQuoted(unclearContent, 1)} — when will those materials be ready and who will prepare them?`;
       }
       if (type === 'website') {
-        return `Who will write the text and provide the photos or product details for ${subject}?`;
+        return `Who will write the text and provide the photos or product details for ${webSubject}?`;
       }
       return `Who will provide the text, data, or media assets needed for ${subject}?`;
 
     case 'file_formats':
-      return `Which file formats do you need for ${subject} (for example SVG, PNG, PDF)?`;
+      return type === 'logo'
+        ? 'Which file formats do you need for the logo (for example SVG, PNG, PDF)?'
+        : `Which file formats do you need for ${subject} (for example SVG, PNG, PDF)?`;
 
     case 'concepts':
-      return `How many initial concepts do you want to see for ${subject}?`;
+      return type === 'logo'
+        ? 'How many initial logo concepts would you like?'
+        : `How many initial concepts do you want to see for ${subject}?`;
 
     case 'domain_hosting':
       if (unclearDomain.length > 0) {
-        return `You mentioned ${joinQuoted(unclearDomain, 1)} — do you need help registering a domain and setting up hosting for ${subject}?`;
+        return `You mentioned ${joinQuoted(unclearDomain, 1)} — do you need help registering a domain and setting up hosting for ${webSubject}?`;
       }
-      return `Do you already have a domain name and hosting for ${subject}?`;
+      return `Do you already have a domain name and hosting for ${webSubject}?`;
 
     case 'revisions':
-      return `How many rounds of revisions should be included for ${subject}?`;
+      return type === 'logo'
+        ? 'How many revision rounds should be included?'
+        : `How many rounds of revisions should be included for ${subject}?`;
 
     case 'definition_of_done':
+      if (type === 'problem') {
+        const goalHint = problems.length ? ` (for example reversing "${shortenPhrase(problems[0], 6)}")` : '';
+        return `What measurable target defines success for ${subject}${goalHint}?`;
+      }
       return `How will we agree that ${subject} is complete and ready for handover?`;
+
+    case 'target_audience':
+      return `Who is ${subject}'s target customer segment and primary location?`;
+
+    case 'problems':
+      return `Which of the stated issues for ${subject} is the highest priority to fix first?`;
 
     default:
       return null;
@@ -192,6 +250,8 @@ function buildQuestion(key, accepted, type, statusByField, subject, deliverables
 }
 
 function generateQuestions(accepted, type, checklist) {
+  // Never ask about or mention anything the client explicitly ruled out.
+  accepted = accepted.filter((item) => item.label !== 'EXCLUDED');
   const statusByField = {};
   for (const c of checklist) {
     statusByField[c.key] = c.status;
@@ -199,7 +259,7 @@ function generateQuestions(accepted, type, checklist) {
 
   const deliverables = getConfirmedValues(accepted, 'deliverable');
   const features = getConfirmedValues(accepted, 'features');
-  const subject = toClientSubject(deliverables, type);
+  const subject = toClientSubject(deliverables, type, accepted);
   const clarifyDeliverable = needsDeliverableClarification(deliverables, type);
   const clarifyGenericFeatures = type === 'generic' && features.length > 0;
 
@@ -224,6 +284,18 @@ function generateQuestions(accepted, type, checklist) {
     });
   }
 
+  // Keep the primary clarification list concise, while ensuring website briefs
+  // still ask about content, revisions, and completion criteria when missing.
+  if (type === 'logo') return questions;
+  if (type === 'website') {
+    const selected = questions.slice(0, 5);
+    for (const key of ['content', 'revisions', 'definition_of_done']) {
+      if (statusByField[key] === 'CONFIRMED' || selected.some((item) => item.field === key)) continue;
+      const supplement = questions.find((item) => item.field === key);
+      if (supplement) selected.push(supplement);
+    }
+    return selected;
+  }
   return questions.slice(0, 5);
 }
 

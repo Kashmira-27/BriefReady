@@ -18,6 +18,8 @@
   --unclear-bg: #fbf3e4;
   --missing: #5c5c5c;
   --missing-bg: #efeff0;
+  --excluded: #8b3a3a;
+  --excluded-bg: #f9eded;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -487,6 +489,7 @@ input, textarea {
 .finding-pill.confirmed { color: var(--confirmed); background: var(--confirmed-bg); }
 .finding-pill.unclear { color: var(--unclear); background: var(--unclear-bg); }
 .finding-pill.missing { color: var(--missing); background: var(--missing-bg); }
+.finding-pill.excluded { color: var(--excluded); background: var(--excluded-bg); }
 
 .finding-quote {
   margin: 0;

@@ -211,6 +211,7 @@ export default function App() {
                       confirmed={analysis.confirmed}
                       unclear={analysis.unclear}
                       missing={analysis.missing}
+                      excluded={analysis.excluded || []}
                       selected={selectedFinding}
                       onSelect={handleSelectFinding}
                     />

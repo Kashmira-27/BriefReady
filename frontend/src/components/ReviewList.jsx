@@ -1,7 +1,7 @@
 import React from 'react';
 import FindingCard from './FindingCard';
 
-export default function ReviewList({ confirmed, unclear, missing, selected, onSelect }) {
+export default function ReviewList({ confirmed, unclear, missing, excluded = [], selected, onSelect }) {
   const renderCards = (list, kind) => (
     <div className="list" role="list">
       {list.map((item, i) => (
@@ -46,6 +46,10 @@ export default function ReviewList({ confirmed, unclear, missing, selected, onSe
       <div>
         <h3>Unclear ({unclear.length})</h3>
         {renderCards(unclear, 'unclear')}
+      </div>
+      <div>
+        <h3>Excluded ({excluded.length})</h3>
+        {renderCards(excluded, 'excluded')}
       </div>
       <div>
         <h3>Missing ({missing.length}): not mentioned in the request</h3>

@@ -31,7 +31,12 @@ export default function BriefEditor({ brief, checklist, onChange }) {
   if (!useChecklist && !brief) return null;
 
   const items = useChecklist
-    ? checklist.map((item) => ({ key: item.key, label: item.label, value: item.value }))
+    ? [
+        ...checklist.map((item) => ({ key: item.key, label: item.label, value: item.value })),
+        ...(brief && brief.outOfScope !== undefined
+          ? [{ key: 'outOfScope', label: FIELD_LABELS.outOfScope, value: brief.outOfScope }]
+          : []),
+      ]
     : Object.keys(brief).map((key) => ({
         key,
         label: FIELD_LABELS[key] || key,
@@ -88,6 +93,7 @@ const FIELD_LABELS = {
   projectPurpose: 'Project purpose',
   deliverables: 'Deliverables',
   features: 'Features',
+  outOfScope: 'Out of scope',
   targetAudience: 'Target audience',
   designRequirements: 'Design requirements',
   contentResponsibility: 'Content responsibility',

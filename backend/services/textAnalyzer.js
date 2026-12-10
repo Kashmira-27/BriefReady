@@ -11,6 +11,7 @@ function analyzeText(originalText) {
   const confirmed = accepted.filter((item) => item.label === 'CONFIRMED');
   const unclear = accepted.filter((item) => item.label === 'UNCLEAR');
   const missing = accepted.filter((item) => item.label === 'MISSING');
+  const excluded = accepted.filter((item) => item.label === 'EXCLUDED');
 
   // Compute checklist from accepted findings, keyed by checklist field
   const fieldStatus = {};
@@ -33,12 +34,14 @@ function analyzeText(originalText) {
     }
   }
 
-  // Conflicting dates: two different confirmed deadline findings → deadline UNCLEAR
-  const deadlineItems = accepted.filter((item) => item.label === 'CONFIRMED' && item.subType === 'deadline');
-  if (deadlineItems.length > 1) {
-    const uniqueDates = new Set(deadlineItems.map((d) => d.text));
-    if (uniqueDates.size > 1 && fieldStatus.deadline) {
-      fieldStatus.deadline = { status: 'UNCLEAR', value: 'To be confirmed' };
+  // Conflicting values: two different confirmed findings for deadline, budget, or pages → UNCLEAR
+  for (const field of ['deadline', 'budget', 'pages']) {
+    const items = accepted.filter((item) => item.label === 'CONFIRMED' && item.field === field);
+    if (items.length > 1) {
+      const uniqueValues = new Set(items.map((item) => item.text.toLowerCase()));
+      if (uniqueValues.size > 1 && fieldStatus[field]) {
+        fieldStatus[field] = { status: 'UNCLEAR', value: 'To be confirmed' };
+      }
     }
   }
 
@@ -74,12 +77,13 @@ function analyzeText(originalText) {
     .map(({ label, text, quote, start, end, source }) => ({ label, text, quote, start, end, source }));
 
   const brief = generateBrief(accepted, type);
-  const questions = generateQuestions(accepted, type, checklist);
+  // Exclusions are recorded for the brief, never used as question-generation context.
+  const questions = generateQuestions(accepted.filter((item) => item.label !== 'EXCLUDED'), type, checklist);
   const vagueWords = detectVagueWords(originalText);
 
   return {
     success: true, originalText,
-    analysis: { confirmed, unclear, missing },
+    analysis: { confirmed, unclear, missing, excluded },
     verifiedQuotes,
     rejectedQuotes: rejected,
     checklist,
@@ -87,8 +91,10 @@ function analyzeText(originalText) {
     questions,
     vagueWords,
     trustPanel: {
-      totalExtractedFindings: findings.length,
+      // Count quoted points present in the request, not synthetic MISSING rows.
+      totalExtractedFindings: verifiedQuotes.length,
       verifiedQuotes: verifiedQuotes.length,
+      excludedItems: excluded.length,
       rejectedQuotes: rejected.length,
       missingFields,
       unclearFields,

@@ -2,7 +2,7 @@ import React from 'react';
 
 export default function TrustPanel({ trustPanel }) {
   if (!trustPanel) return null;
-  const { confirmedFields, unclearFields, missingFields, verifiedQuotes, rejectedQuotes, totalExtractedFindings } = trustPanel;
+  const { confirmedFields, unclearFields, missingFields, verifiedQuotes, rejectedQuotes, totalExtractedFindings, excludedItems = 0 } = trustPanel;
 
   return (
     <section className="panel">
@@ -10,7 +10,7 @@ export default function TrustPanel({ trustPanel }) {
       <div className="trust">
         <div className="stat">
           <div className="value">{totalExtractedFindings}</div>
-          <div className="caption">Points found</div>
+          <div className="caption">Client points found</div>
         </div>
         <div className="stat">
           <div className="value">{verifiedQuotes}</div>
@@ -19,6 +19,10 @@ export default function TrustPanel({ trustPanel }) {
         <div className="stat">
           <div className="value">{rejectedQuotes}</div>
           <div className="caption">Suggestions set aside (quote not found)</div>
+        </div>
+        <div className="stat">
+          <div className="value">{excludedItems}</div>
+          <div className="caption">Explicitly ruled out</div>
         </div>
       </div>
       <div className="stat-group">

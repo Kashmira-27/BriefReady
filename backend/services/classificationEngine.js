@@ -9,6 +9,7 @@ const NUMBER_WORDS = {
 const TYPE_FIELDS = {
   website: ['deliverable', 'pages', 'features', 'content', 'design', 'deadline', 'budget', 'revisions', 'definition_of_done', 'domain_hosting'],
   logo: ['deliverable', 'company_name', 'usage', 'file_formats', 'concepts', 'design', 'deadline', 'budget', 'revisions'],
+  problem: ['company_name', 'offering', 'problems', 'deliverable', 'target_audience', 'deadline', 'budget', 'definition_of_done'],
   generic: ['deliverable', 'features', 'content', 'design', 'deadline', 'budget', 'revisions', 'definition_of_done'],
 };
 
@@ -27,6 +28,9 @@ const FIELD_LABELS = {
   usage: 'Usage',
   file_formats: 'File formats',
   concepts: 'Concepts',
+  offering: 'Business / offering',
+  problems: 'Problems / pain points',
+  target_audience: 'Target audience',
 };
 
 // Informal / casual request phrases, kept as data (word lists) rather than hard-coded logic.
@@ -56,6 +60,7 @@ const DELIVERABLE_NOUNS = [
   'e-?commerce\\s+website', 'e-?commerce\\s+site', 'e-?commerce\\s+store',
   'ecommerce\\s+website', 'ecommerce\\s+site', 'ecommerce\\s+store',
   'online\\s+store', 'online\\s+shop', 'shopify\\s+store', 'wordpress\\s+site',
+  'website\\s+redesign', 'site\\s+redesign', 'app\\s+redesign',
   'landing\\s+page', 'web\\s*page', 'webpage', 'website', 'web\\s*site', 'site',
   'mobile\\s+app(?:lication)?', 'android\\s+app(?:lication)?', 'ios\\s+app(?:lication)?',
   'flutter\\s+app(?:lication)?', 'react\\s+native\\s+app(?:lication)?',
@@ -94,6 +99,10 @@ const NON_DELIVERABLE_STOP_WORDS = new Set([
   'something', 'anything', 'everything', 'nothing', 'help', 'quote', 'estimate',
   'call', 'meeting', 'chat', 'it', 'this', 'that', 'one', 'work', 'project',
   'changes', 'updates', 'fixes', 'support', 'details', 'info', 'information',
+  'advice', 'opinion', 'price', 'pricing', 'cost', 'question', 'questions',
+  'answer', 'answers', 'freelancer', 'developer', 'designer', 'discussion',
+  'clarification', 'confirmation', 'account', 'trust', 'time', 'money',
+  'budget', 'deadline', 'tbd', 'n/a', 'na', 'none',
 ]);
 
 const CONTENT_NOUN_STOP_WORDS = new Set([
@@ -173,12 +182,122 @@ function trimDeliverablePhrase(phrase) {
   return trimmed.trim();
 }
 
+function isNegatedBefore(text, start) {
+  const lineStart = Math.max(0, text.lastIndexOf('\n', start - 1) + 1);
+  const clauseStart = Math.max(
+    lineStart,
+    text.lastIndexOf('.', start - 1) + 1,
+    text.lastIndexOf(';', start - 1) + 1,
+    text.lastIndexOf(',', start - 1) + 1
+  );
+  const prefix = text.slice(Math.max(clauseStart, start - 50), start);
+  if (/\b(?:not|no|never|without|don'?t\s+(?:need|want|include|have)|do\s+not\s+(?:need|want|include|have)|doesn'?t\s+(?:need|want|include)|does\s+not\s+(?:need|want|include)|won'?t\s+(?:need|want|include)|can'?t\s+(?:afford|do|spend)|cannot\s+(?:afford|do|spend)|instead\s+of|rather\s+than|skip|exclude|excluding|except)\s+(?:a|an|the|any)?\s*$/i.test(prefix)) {
+    return true;
+  }
+  if (/\b(?:without|no|not|don'?t\s+(?:need|want)|do\s+not\s+(?:need|want)|exclude|excluding|skip)\b[^.!?\n,;]*(?:\bor\b|\band\b)\s+(?:a|an|the|any)?\s*$/i.test(prefix)) {
+    return true;
+  }
+  return false;
+}
+
+function isNegatedFeature(text, start, end) {
+  if (isNegatedBefore(text, start)) return true;
+  const suffix = text.slice(end, Math.min(text.length, end + 36));
+  return /^\s*(?:(?:is|are|was|were|be|being|been)\s+)?(?:not|never|isn't|aren't|wasn't|weren't)\s+(?:needed|required|wanted|included|supported|available|necessary|used)\b/i.test(suffix);
+}
+
+function isAbsenceStatement(text, start, end) {
+  const prefix = text.slice(Math.max(0, start - 70), start);
+  const suffix = text.slice(end, Math.min(text.length, end + 50));
+  return /\b(?:nothing|anything)\s+about\s+(?:(?:the|any)\s+)?$/i.test(prefix) ||
+    /\bno\s+mention\s+of\s+(?:(?:the|any)\s+)?$/i.test(prefix) ||
+    /^\s*(?:(?:is|was|were)\s+)?(?:not\s+mentioned|not\s+specified|not\s+requested|never\s+mentioned)\b/i.test(suffix);
+}
+
+function excludedFinding(text, start, end, category, field) {
+  const clauseStart = Math.max(
+    text.lastIndexOf('.', start - 1),
+    text.lastIndexOf(',', start - 1),
+    text.lastIndexOf(';', start - 1),
+    text.lastIndexOf('\n', start - 1)
+  ) + 1;
+  const prefix = text.slice(clauseStart, start);
+  const negatorRe = /\b(?:no|without|not|never|exclude(?:d)?|skip|don't|do\s+not|doesn't|does\s+not|didn't|did\s+not|won't|will\s+not|can't|cannot)\b(?:\s+(?:need|want|require|include))?\b/gi;
+  let negator;
+  let found;
+  while ((found = negatorRe.exec(prefix)) !== null) negator = found;
+  if (!isNegatedFeature(text, start, end)) return null;
+  if (!negator) {
+    const suffix = text.slice(end).match(/^\s*(?:(?:is|are|was|were)\s+)?(?:not|never|isn't|aren't|wasn't|weren't)\s+(?:needed|required|wanted|included|supported|available|necessary|used)\b/i);
+    if (!suffix) return null;
+    const quote = text.slice(start, end + suffix[0].length).trim();
+    return {
+      label: 'EXCLUDED', text: text.slice(start, end), quote,
+      start, end: start + quote.length,
+      category, subType: null, field, source: 'rules', verified: false,
+    };
+  }
+  let quoteStart = clauseStart + negator.index;
+  if (/^(?:don't|do\s+not|doesn't|does\s+not|didn't|did\s+not|won't|will\s+not|can't|cannot)$/i.test(negator[0])) {
+    const beforeNegator = text.slice(clauseStart, quoteStart);
+    if (/\bi\s*$/i.test(beforeNegator)) quoteStart = beforeNegator.search(/\bi\s*$/i) + clauseStart;
+  }
+  let quoteEnd = end;
+  const trailingNeed = text.slice(end).match(/^\s*(?:is\s+)?(?:not\s+)?(?:needed|required|wanted|included|supported|available|necessary)\b/i);
+  if (trailingNeed) quoteEnd += trailingNeed[0].length;
+  const quote = text.slice(quoteStart, quoteEnd).trim();
+  if (!quote) return null;
+  return {
+    label: 'EXCLUDED', text: text.slice(start, end), quote,
+    start: quoteStart, end: quoteStart + quote.length,
+    category, subType: null, field, source: 'rules', verified: false,
+  };
+}
+
+function wordsCount(str) {
+  return str.trim().split(/\s+/).filter(Boolean).length;
+}
+
 function detectType(text) {
-  if (/\b(?:website|web\s*site|web\s*page|webpage|landing\s*page|online\s+store|e-?commerce\s+(?:store|site|website)|ecommerce\s+(?:store|site|website)|shopify\s+store|wordpress\s+site)\b/iu.test(text)) {
+  const normalized = normalizeApostrophes(text);
+
+  // Track spans like "logo for my website" where "website" is only the usage target of a logo request
+  const logoForWebsiteSpans = [];
+  for (const m of findAll(normalized, /\blogo\s+for\s+(?:(?:my|our|the|a|an|this)\s+)?(?:existing\s+)?(?:website|web\s*site|site)\b/gi)) {
+    if (!isNegatedBefore(normalized, m.start)) logoForWebsiteSpans.push(m);
+  }
+
+  // If a non-website primary deliverable is requested and "website" is only an existing/integration context, stay generic
+  const nonWebPrimaryRe = /\b(?:mobile\s+app(?:lication)?|android\s+app(?:lication)?|ios\s+app(?:lication)?|flutter\s+app|desktop\s+app(?:lication)?|chatbot|whatsapp\s+bot|telegram\s+bot|bot|python\s+script|script|scraper|chrome\s+extension|browser\s+extension|api|brochure|poster|flyer|banner|video|animation)\b/gi;
+  let hasNonWebPrimary = false;
+  for (const m of findAll(normalized, nonWebPrimaryRe)) {
+    if (!isNegatedBefore(normalized, m.start)) {
+      hasNonWebPrimary = true;
+      break;
+    }
+  }
+
+  const websiteRe = /\b(?:website|web\s*site|web\s*page|webpage|landing\s*page|online\s+store|e-?commerce\s+(?:store|site|website)|ecommerce\s+(?:store|site|website)|shopify\s+store|wordpress\s+site|site)\b/gi;
+  for (const m of findAll(normalized, websiteRe)) {
+    if (isNegatedBefore(normalized, m.start)) continue;
+    if (overlapsAny(logoForWebsiteSpans, m.start, m.end)) continue;
+    if (hasNonWebPrimary) {
+      const ctx = normalized.slice(Math.max(0, m.start - 30), m.start);
+      if (/\b(?:existing|current|our|on\s+(?:the|our)|with\s+(?:the|our)|sync\s+with)\s*$/i.test(ctx)) {
+        continue;
+      }
+    }
     return 'website';
   }
-  if (/\bsite\b/iu.test(text)) return 'website';
-  if (/\blogo\b/iu.test(text)) return 'logo';
+  for (const m of findAll(normalized, /\blogo\b/gi)) {
+    if (!isNegatedBefore(normalized, m.start)) return 'logo';
+  }
+
+  // Detect business problem / case-study briefs when no software/website/logo deliverable is requested
+  const problemSignalRe = /\b(?:complaints?\s+(?:about|regarding|of|on)|(?:sales|revenue|traffic|orders?|conversions?|retention)\s+(?:have\s+|has\s+)?(?:dropped|fallen|declined|decreased|plummeted)|dropped\s+by\s+\d+%|facing\s+(?:issues?|challenges?|problems?)|struggling\s+with|user\s+churn|pain\s+points?|declining\s+sales)\b/i;
+  if (!hasNonWebPrimary && problemSignalRe.test(normalized)) {
+    return 'problem';
+  }
   return 'generic';
 }
 
@@ -195,6 +314,7 @@ function extractDeliverable(text, type) {
     const before = normalized.slice(0, noun.start);
     const determinerMatch = before.match(/\b(?:apni|my|the|a|an|our|this|that|his|her)\s*$/iu);
     const start = determinerMatch ? determinerMatch.index : noun.start;
+    if (isNegatedBefore(normalized, start)) continue;
     const quote = text.slice(start, websiteEnd);
     findings.push({
       label: 'CONFIRMED', text: 'website for a shop', quote, start, end: websiteEnd,
@@ -204,10 +324,11 @@ function extractDeliverable(text, type) {
 
   // 2. "<deliverable noun> for <target>" (works with or without my/our/the/a and at end of string)
   const nounForTargetRe = new RegExp(
-    `\\b(?:${DELIVERABLE_MODIFIER_GROUP}\\s+)?${DELIVERABLE_NOUN_GROUP}\\s+for\\s+(?!(?:me|us|you|now|free|example|around\\s+(?:[$₹€£]|\\d)|under\\s+(?:[$₹€£]|\\d)|[$₹€£]|\\d+\\s*(?:days?|weeks?|months?|pages?|products?|k|usd|inr|eur|gbp|dollars?|rupees?))\\b)(?:(?:my|our|the|a|an)\\s+)?[^\\n,.!?;]+`,
+    `\\b(?:${DELIVERABLE_MODIFIER_GROUP}\\s+)?${DELIVERABLE_NOUN_GROUP}\\s+for\\s+(?!(?:me|us|you|now|free|example|around\\s+(?:[$₹€£]|\\d)|under\\s+(?:[$₹€£]|\\d)|[$₹€£]|\\d+\\s*(?:days?|weeks?|months?|pages?|products?|k|usd|inr|eur|gbp|dollars?|rupees?))\\b)(?:(?:my|our|the|a|an)\\s+)?[^\\n,.!?;]{1,120}`,
     'gi'
   );
   for (const m of findAll(normalized, nounForTargetRe)) {
+    if (isNegatedBefore(normalized, m.start)) continue;
     const phrase = trimDeliverablePhrase(m.quote);
     if (!phrase || /\bfor\s*$/i.test(phrase)) continue;
     const start = m.start;
@@ -226,6 +347,11 @@ function extractDeliverable(text, type) {
     'gi'
   );
   for (const m of findAll(normalized, modifiedNounRe)) {
+    if (isNegatedFeature(normalized, m.start, m.end)) {
+      const excluded = excludedFinding(text, m.start, m.end, 'deliverable', 'deliverable');
+      if (excluded && !overlapsAny(findings, excluded.start, excluded.end)) findings.push(excluded);
+      continue;
+    }
     if (overlapsAny(findings, m.start, m.end)) continue;
     const quote = text.slice(m.start, m.end);
     findings.push({
@@ -237,7 +363,15 @@ function extractDeliverable(text, type) {
   // 4. Standalone deliverable nouns ("website", "site", "logo", "landing page", "dashboard", "mobile app", etc.)
   const standaloneNounRe = new RegExp(`\\b${DELIVERABLE_NOUN_GROUP}\\b`, 'gi');
   for (const m of findAll(normalized, standaloneNounRe)) {
+    if (isNegatedFeature(normalized, m.start, m.end)) {
+      const excluded = excludedFinding(text, m.start, m.end, 'deliverable', 'deliverable');
+      if (excluded && !overlapsAny(findings, excluded.start, excluded.end)) findings.push(excluded);
+      continue;
+    }
     if (overlapsAny(findings, m.start, m.end)) continue;
+    // On a website request, a blog is usually a content feature rather than a
+    // second deliverable. The feature extractor below will classify it there.
+    if (/^blog$/i.test(m.quote) && findings.some((item) => /\b(?:website|web\s*site|site|store|shop)\b/i.test(item.text))) continue;
     const quote = text.slice(m.start, m.end);
     findings.push({
       label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
@@ -245,17 +379,40 @@ function extractDeliverable(text, type) {
     });
   }
 
-  // 5. General verb-object fallback if no known deliverable noun was found (handles novel project ideas)
+  // 4b. Key-value header fallback ("Project: Attendance Tracker", "Deliverable: Inventory Tool")
   if (findings.length === 0) {
-    const verbFallbackRe = /\b(?:i|we|that|which|it|startup|company|app|platform|product|service)?\s*(?:need|needs|want|wants|would\s+like|require|requires|looking\s+for|build|builds|create|creates|make|makes|design|designs|develop|develops|offer|offers|provide|provides|redesign|revamp)\s+(?:to\s+(?:build|create|make|design|develop)\s+)?(?:a|an|the|my|our)?\s*([a-z0-9][a-z0-9\s\/-]{2,80}?)(?=\s+(?:with|by|before|until|till|that|which|where|including|asap|soon|quickly|quick|urgent|immediately|jaldi|budget|deadline|and\s+(?:i|we|it|make|need|want|deliver|include|provide))|[,.!?;]|$)/gi;
+    const headerRe = /(?:^|\n)\s*(?:project|deliverable|task|title|product)\s*:\s*([^\n.;!?]{2,80})/gi;
+    for (const m of findAll(normalized, headerRe)) {
+      const captured = m.match[1].trim();
+      const stripped = captured.replace(/^(?:a|an|the|my|our|your|some)\s+/i, '').toLowerCase();
+      if (!captured || NON_DELIVERABLE_STOP_WORDS.has(stripped)) continue;
+      const offsetInMatch = m.quote.indexOf(m.match[1]);
+      if (offsetInMatch < 0) continue;
+      const start = m.start + offsetInMatch;
+      const end = start + captured.length;
+      if (overlapsAny(findings, start, end)) continue;
+      const quote = text.slice(start, end);
+      findings.push({
+        label: 'CONFIRMED', text: quote, quote, start, end,
+        category: 'deliverable', subType: null, field: 'deliverable', source: 'rules', verified: false,
+      });
+    }
+  }
+
+  // 5. General verb-object fallback if no known deliverable noun was found (handles novel project ideas)
+  if (findings.length === 0 && type !== 'problem') {
+    const verbFallbackRe = /\b(?:i|we|that|which|it|startup|company|app|platform|product|service)?\s*(?:need|needs|want|wants|would\s+like|require|requires|looking\s+for|build|builds|create|creates|make|makes|design|designs|develop|develops|redesign|revamp)\s+(?:to\s+(?:build|create|make|design|develop)\s+)?(?:(?:a|an|the|my|our)\s+)?([a-z0-9][a-z0-9\s\/-]{2,80}?)(?=\s+(?:with|by|before|until|till|that|which|where|including|asap|soon|quickly|quick|urgent|immediately|jaldi|budget|deadline|and\s+(?:i|we|it|make|need|want|deliver|include|provide))|[,.!?;]|$)/gi;
     for (const m of findAll(normalized, verbFallbackRe)) {
+      if (isNegatedBefore(normalized, m.start)) continue;
       const captured = m.match[1].trim();
       const lower = captured.toLowerCase();
-      if (!captured || NON_DELIVERABLE_STOP_WORDS.has(lower)) continue;
-      if (/^(?:modern|simple|nice|good|clean|fast|quick|new|small|big)\s*$/i.test(lower)) continue;
+      const stripped = lower.replace(/^(?:a|an|the|my|our|your|some|any|good|great|nice|new|better|clear)\s+/i, '');
+      if (!captured || NON_DELIVERABLE_STOP_WORDS.has(lower) || NON_DELIVERABLE_STOP_WORDS.has(stripped)) continue;
+      if (/^(?:to|you|me|us|them|him|her|someone|anyone|somebody|anybody|everyone|nobody|freelancer|developer|designer|agency|team|person|sure|sense|it|this|that|these|those|what|how|why|when|where|whether|if|more|less)\b/i.test(lower)) continue;
+      if (/^(?:modern|simple|nice|good|clean|fast|quick|new|small|big|thinking)\b/i.test(lower) && wordsCount(lower) <= 2) continue;
+      if (/\b(?:help|call|meeting|quote|estimate|freelancer|developer|designer|advice|opinion|pricing|question|problem|problems|issue|issues|bug|bugs|error|errors|world|life|future|difference|impact|reply|response|discount|discounts|experience|sense|decision|progress|success|profit|growth|revenue|effort|care|note|break|rest|mistake|mistakes|trouble|confusion|rework|solution|services?)\b/i.test(lower)) continue;
       if (/^(?:\$|₹|€|£|\d)/.test(captured)) continue;
-      const words = captured.split(/\s+/);
-      if (words.length > 12) continue;
+      if (wordsCount(captured) > 12) continue;
       const offsetInMatch = m.quote.indexOf(m.match[1]);
       if (offsetInMatch < 0) continue;
       const start = m.start + offsetInMatch;
@@ -274,7 +431,8 @@ function extractDeliverable(text, type) {
     const hinglishFallbackRe = /\b(?:mujhe|hume|humko|mere\s+ko)\s+(?:ek\s+)?([a-z0-9][a-z0-9\s-]{2,50}?)\s+(?:chahiye|banana\s+hai|banwana\s+hai)\b/gi;
     for (const m of findAll(normalized, hinglishFallbackRe)) {
       const captured = m.match[1].trim();
-      if (!captured || NON_DELIVERABLE_STOP_WORDS.has(captured.toLowerCase())) continue;
+      const stripped = captured.toLowerCase().replace(/^(?:ek|kuch)\s+/i, '');
+      if (!captured || NON_DELIVERABLE_STOP_WORDS.has(stripped)) continue;
       const offsetInMatch = m.quote.indexOf(m.match[1]);
       if (offsetInMatch < 0) continue;
       const start = m.start + offsetInMatch;
@@ -304,8 +462,9 @@ function extractPages(text, fields) {
     });
   }
 
-  // "5 pages", "5-page", "10+ pages"
-  for (const m of findAll(normalized, /\b\d+\+?\s*-?\s*pages?\b/gi)) {
+  // "5 pages", "5-page", "10+ pages", "6 existing pages", "5 main pages"
+  for (const m of findAll(normalized, /\b\d+\+?\s*(?:(?:existing|static|main|key|total|separate|custom|basic|core|inner|sub)\s+)?-?\s*pages?\b/gi)) {
+    if (isNegatedBefore(normalized, m.start)) continue;
     const quote = text.slice(m.start, m.end);
     addFindingIfNonOverlapping(findings, {
       label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
@@ -335,6 +494,16 @@ function extractPages(text, fields) {
     }
   }
 
+  // "Pages: 5", "Total pages: 4", "Number of pages: 6"
+  for (const m of findAll(normalized, /\b(?:number\s+of\s+pages|total\s+pages|pages)\s*[:=-]\s*(?:\d+\s*(?:-|to)\s*\d+|\d+)\b/gi)) {
+    if (isNegatedBefore(normalized, m.start)) continue;
+    const quote = text.slice(m.start, m.end);
+    addFindingIfNonOverlapping(findings, {
+      label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
+      category: 'pages', subType: 'pages', field: 'pages', source: 'rules', verified: false,
+    });
+  }
+
   return findings;
 }
 
@@ -356,12 +525,28 @@ function isNonFeatureChunk(chunk, text, start, end, reservedSpans) {
   return false;
 }
 
+function isQuestionInquiry(text, start, end) {
+  const prevEnd = Math.max(
+    text.lastIndexOf('.', start - 1),
+    text.lastIndexOf('!', start - 1),
+    text.lastIndexOf('?', start - 1),
+    text.lastIndexOf('\n', start - 1)
+  );
+  const sentenceStart = prevEnd + 1;
+  const rest = text.slice(end);
+  const nextPunct = rest.search(/[.!?\n]/);
+  if (nextPunct < 0 || rest[nextPunct] !== '?') return false;
+  const sentence = text.slice(sentenceStart, end + nextPunct + 1).trim();
+  return /^(?:does|do|did|is|are|will|would|could|have|has|can\s+(?:it|this|the|your|we)|what|which|how|why)\b/i.test(sentence);
+}
+
 function extractFeatures(text, reservedSpans = []) {
   const findings = [];
   const normalized = normalizeApostrophes(text);
 
   // 1. "online order form" / "order form" (keeps subType: 'order_form' for S1 question trigger)
   for (const m of findAll(normalized, /\b(?:online\s+)?order\s+form\b/gi)) {
+    if (isNegatedBefore(normalized, m.start) || isQuestionInquiry(normalized, m.start, m.end)) continue;
     const quote = text.slice(m.start, m.end);
     findings.push({
       label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
@@ -371,18 +556,28 @@ function extractFeatures(text, reservedSpans = []) {
 
   // 2. Expanded known feature dictionary
   const knownFeaturePatterns = [
-    /\b(?:online\s+ordering(?:\s+system)?|shopping\s+cart|cart|upi\s+payments?|payment\s+gateway|payment\s+integration|online\s+payments?|payments?|razorpay|stripe|paypal|checkout|wishlist|coupons?|discounts?|invoicing|billing|subscriptions?|product\s+catalog)\b/gi,
-    /\b(?:user\s+login|login|sign\s*-?\s*up|signup|sign\s*-?\s*in|registration|user\s+accounts?|user\s+profiles?|authentication|otp(?:\s+login|\s+verification)?|role-?based\s+access|user\s+roles?)\b/gi,
-    /\b(?:appointment\s+booking|table\s+booking|reservations?|booking|scheduling|calendar(?:\s+integration)?|contact\s+form|inquiry\s+form|enquiry\s+form|lead\s+form|feedback\s+form|email\s+signup)\b/gi,
-    /\b(?:photo\s+gallery|gallery|blog|testimonials?|reviews?|ratings?|faq|pricing\s+(?:table|section|page)|newsletter)\b/gi,
-    /\b(?:search(?:\s+bar)?|filters?|sorting|dark\s+mode|multi-?language|multilingual|google\s+maps?|maps?|location\s+tracking|responsive(?:\s+design)?|mobile-?friendly|seo)\b/gi,
-    /\b(?:push\s+notifications?|email\s+notifications?|notifications?|email\s+alerts?|sms(?:\s+alerts)?|whatsapp\s+integration|live\s+chat|chatbot|chat)\b/gi,
-    /\b(?:admin\s+panel|admin\s+dashboard|dashboard|analytics|charts?|reports?|reporting|csv\s+export|pdf\s+export|export|live\s+tracking|order\s+tracking|tracking|file\s+upload|upload|api\s+integration|crm\s+integration)\b/gi,
+    /\b(?:online\s+ordering(?:\s+system)?|pay\s+online|shopping\s+cart|add\s+to\s+cart|cart|upi\s+payments?|payment\s+gateway|payment\s+integration|online\s+payments?|payments?|razorpay|stripe|paypal|checkout|wishlist|coupons?|discounts?|invoicing|invoice\s+generation|billing|subscriptions?|subscription\s+management|product\s+catalog|browse\s+products?)\b/gi,
+    /\b(?:user\s+login|social\s+login|google\s+login|login|sign\s*-?\s*up|signup|sign\s*-?\s*in|join\s+online|registration|user\s+accounts?|user\s+profiles?|user\s+management|authentication|two-?factor\s+authentication|2fa|sso|otp(?:\s+login|\s+verification)?|email\s+verification|role-?based\s+access|user\s+roles?)\b/gi,
+    /\b(?:appointment\s+booking|table\s+booking|book\s+slots?|slots?\s+booking|reservations?|booking|scheduling|calendar(?:\s+integration)?|contact\s+form|contact\s+us|inquiry\s+form|enquiry\s+form|lead\s+form|feedback\s+form|email\s+signup)\b/gi,
+    /\b(?:photo\s+gallery|gallery|blog|blogging|cms|testimonials?|reviews?|ratings?|faqs?|pricing\s+(?:table|section|page)|newsletter)\b/gi,
+    /\b(?:search(?:\s+bar)?|filters?|sorting|dark\s+mode|multi-?language|multilingual|multi-?vendor|google\s+maps?|maps?|location\s+tracking|responsive(?:\s+design)?|mobile-?friendly|seo(?:\s+optimization)?)\b/gi,
+    /\b(?:push\s+notifications?|push\s+alerts?|email\s+notifications?|notifications?|email\s+alerts?|sms(?:\s+alerts)?|whatsapp\s+integration|live\s+chat|live\s+support|customer\s+support|chatbot|chat|escalate\s+to\s+(?:a\s+)?(?:human\s+)?agent)\b/gi,
+    /\b(?:admin\s+panel|admin\s+dashboard|analytics\s+dashboard|dashboard|analytics|charts?|sales\s+reports?|reports?|reporting|csv\s+export|pdf\s+export|pdf\s+generation|export|live\s+order\s+tracking|live\s+tracking|order\s+tracking|track\s+orders?|order\s+status|tracking|inventory\s+management|patient\s+records|prescriptions|qr\s+code|barcode|file\s+upload|upload|api\s+integration|crm\s+integration)\b/gi,
   ];
 
   for (const re of knownFeaturePatterns) {
     for (const m of findAll(normalized, re)) {
-      if (overlapsAny(findings, m.start, m.end) || overlapsAny(reservedSpans, m.start, m.end)) continue;
+      if (isQuestionInquiry(normalized, m.start, m.end) || overlapsAny(reservedSpans, m.start, m.end)) continue;
+      if (isAbsenceStatement(normalized, m.start, m.end)) continue;
+      if (isNegatedFeature(normalized, m.start, m.end)) {
+        const excluded = excludedFinding(text, m.start, m.end, 'feature', 'features');
+        if (excluded && !findings.some((item) => item.label === 'EXCLUDED' && overlapsAny([item], excluded.start, excluded.end))) findings.push(excluded);
+        continue;
+      }
+      if (overlapsAny(findings, m.start, m.end)) continue;
+      // Promotional copy about a business is not a requested feature.
+      const promoContext = normalized.slice(Math.max(0, m.start - 40), Math.min(normalized.length, m.end + 40));
+      if (/\boffers?\b[^.!?;]*\b(?:coupons?|discounts?)\b[^.!?;]*\bon\s+(?:our\s+)?[\w-]+/i.test(promoContext)) continue;
       const quote = text.slice(m.start, m.end);
       findings.push({
         label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
@@ -391,26 +586,36 @@ function extractFeatures(text, reservedSpans = []) {
     }
   }
 
-  // 3. Clause-based feature extractor for custom capabilities ("with X, Y, and Z", "should have ...", "including ...", "products include ...")
-  const clauseIntroRe = /\b(?:with|should\s+have|must\s+have|needs?\s+to\s+have|including|featuring|features?\s*(?:like|such\s+as|include|:)|(?:products?|services?|solutions?)\s+include|include|includes|supports?)\s+([^.!?\n;]+)/gi;
+  // 3. Clause-based feature extractor for custom capabilities ("with X, Y, and Z", "users can ...", "should handle ...", "products include ...")
+  const clauseIntroRe = /\b(?:with|should\s+(?:have|handle|support|allow|include|offer|provide)|must\s+(?:have|handle|support)|needs?\s+to\s+(?:have|handle|support)|including|featuring|features?\s*(?:like|such\s+as|include|:)|(?:products?|services?|solutions?)\s+include|include|includes|supports?|able\s+to|(?:users?|customers?|clients?|visitors?|members?|admins?|doctors?|students?|patients?|people|ppl)\s+(?:can|shld\s+b\s+able\s+to|should\s+be\s+able\s+to|will\s+be\s+able\s+to|must\s+be\s+able\s+to)|allow(?:s|ing)?\s+(?:users?|customers?|admins?|people)\s+to)\s+([^.!?\n;]{1,300})/gi;
   for (const m of findAll(normalized, clauseIntroRe)) {
+    if (isNegatedFeature(normalized, m.start, m.end)) continue;
+    if (/^(?:include|includes|supports?)\b/i.test(m.quote) && /^\s*\?/.test(normalized.slice(m.end))) continue;
+
     const clauseText = m.match[1];
     const clauseOffset = m.start + m.quote.indexOf(clauseText);
 
-    // Split clause on commas, " and ", " & " while preserving exact character offsets
-    const partRe = /[^,&]+?(?=\s*(?:,|&|\band\b|\baur\b)\s*|$)/gi;
-    let partMatch;
-    partRe.lastIndex = 0;
-    while ((partMatch = partRe.exec(clauseText)) !== null) {
-      if (partMatch[0].length === 0) {
-        partRe.lastIndex += 1;
-        continue;
+    // Split clause linearly on commas, "&", "and", "aur" while preserving exact character offsets
+    const delimRe = /\s*(?:,|&|\band\b|\baur\b)\s*/gi;
+    let cursor = 0;
+    let delimMatch;
+    delimRe.lastIndex = 0;
+    const segments = [];
+    while ((delimMatch = delimRe.exec(clauseText)) !== null) {
+      if (delimMatch.index > cursor) {
+        segments.push({ raw: clauseText.slice(cursor, delimMatch.index), relStart: cursor });
       }
-      let raw = partMatch[0];
-      let relStart = partMatch.index;
+      cursor = delimMatch.index + delimMatch[0].length;
+    }
+    if (cursor < clauseText.length) {
+      segments.push({ raw: clauseText.slice(cursor), relStart: cursor });
+    }
+
+    for (const seg of segments) {
+      let raw = seg.raw;
+      let relStart = seg.relStart;
       let relEnd = relStart + raw.length;
 
-      // Trim leading whitespace and connectors/articles ("and ", "a ", "an ", "the ", "also ")
       const leadStrip = raw.match(/^(?:\s+|(?:and|aur|also|a|an|the)\s+)+/i);
       if (leadStrip) {
         relStart += leadStrip[0].length;
@@ -426,10 +631,33 @@ function extractFeatures(text, reservedSpans = []) {
       const absStart = clauseOffset + relStart;
       const absEnd = clauseOffset + relEnd;
 
-      // Skip if this span already overlaps a known feature or reserved span (deadline/budget/deliverable/content)
-      if (overlapsAny(findings, absStart, absEnd)) continue;
+      if (isNegatedFeature(normalized, absStart, absEnd) || overlapsAny(findings, absStart, absEnd)) continue;
       if (isNonFeatureChunk(raw, text, absStart, absEnd, reservedSpans)) continue;
 
+      const quote = text.slice(absStart, absEnd);
+      findings.push({
+        label: 'CONFIRMED', text: quote, quote, start: absStart, end: absEnd,
+        category: 'feature', subType: null, field: 'features', source: 'rules', verified: false,
+      });
+    }
+  }
+
+  // 4. Bulleted feature lists after "Features:", "Requirements:", "Scope:"
+  const bulletHeaderRe = /\b(?:features|requirements|scope|functionality)\s*:\s*\n((?:\s*(?:[-*•]|\d+[.)])\s+[^\n]+\n?){1,15})/gi;
+  for (const m of findAll(normalized, bulletHeaderRe)) {
+    const block = m.match[1];
+    const blockOffset = m.start + m.quote.indexOf(block);
+    const lineRe = /(?:^|\n)\s*(?:[-*•]|\d+[.)])\s+([^\n]+)/g;
+    let lm;
+    lineRe.lastIndex = 0;
+    while ((lm = lineRe.exec(block)) !== null) {
+      const itemText = lm[1].trim();
+      const itemOffset = lm[0].indexOf(lm[1]);
+      if (!itemText || itemOffset < 0) continue;
+      const absStart = blockOffset + lm.index + itemOffset;
+      const absEnd = absStart + itemText.length;
+      if (isNegatedFeature(normalized, absStart, absEnd) || overlapsAny(findings, absStart, absEnd)) continue;
+      if (isNonFeatureChunk(itemText, text, absStart, absEnd, reservedSpans)) continue;
       const quote = text.slice(absStart, absEnd);
       findings.push({
         label: 'CONFIRMED', text: quote, quote, start: absStart, end: absEnd,
@@ -448,10 +676,17 @@ function extractInformalFeatures(text, existingFeatures = []) {
   for (const phrase of FEATURE_PHRASES) {
     const re = new RegExp(`\\b${escapeRegExp(phrase)}\\b`, 'gi');
     for (const m of findAll(normalized, re)) {
+      if (isNegatedFeature(normalized, m.start, m.end)) {
+        const excluded = excludedFinding(text, m.start, m.end, 'feature', 'features');
+        if (excluded && !findings.some((item) => item.label === 'EXCLUDED' && overlapsAny([item], excluded.start, excluded.end))) findings.push(excluded);
+        continue;
+      }
       const exactQuote = text.slice(m.start, m.end);
       const spanKey = `feature:${exactQuote}:${m.start}:${m.end}`;
       if (seenQuotes.has(spanKey)) continue;
-      if (overlapsAny(existingFeatures, m.start, m.end)) continue;
+      const overlaps = existingFeatures.filter((item) => m.start < item.end && item.start < m.end);
+      const containsExisting = overlaps.every((item) => m.start <= item.start && item.end <= m.end);
+      if (overlaps.length > 0 && !containsExisting) continue;
       seenQuotes.add(spanKey);
       findings.push({
         label: 'CONFIRMED', text: exactQuote, quote: exactQuote, start: m.start, end: m.end,
@@ -482,23 +717,31 @@ function extractContent(text) {
     });
   }
 
-  // 2. Client provides text/content/copy (with optional photos/images)
-  for (const m of findAll(normalized, /\b(?:i'?ll|i\s+will|we'?ll|we\s+will|client\s+will)\s+(?:send|provide|supply|give|share|upload)\s+(?:you\s+)?(?:the\s+)?(?:(?:website|page|site|product)\s+)?(?:content|copy|text)(?:\s+(?:and|&|,)\s+(?:photos?|images?|pictures?|videos?|assets?))*\b/gi)) {
+  // 2. Client provides text/content/copy (with optional photos/images/descriptions)
+  for (const m of findAll(normalized, /\b(?:i'?ll|i\s+will|we'?ll|we\s+will|we\s+can|i\s+can|client\s+will)\s+(?:send|provide|supply|give|share|upload)\s+(?:you\s+)?(?:(?:the|all|our)\s+)?(?:(?:website|page|site|product)\s+)?(?:content|copy|text|descriptions?|details|materials?|menu)(?:\s+(?:and|&|,)\s+(?:photos?|images?|pictures?|videos?|assets?|descriptions?|details|materials?))*\b/gi)) {
     if (overlapsAny(findings, m.start, m.end)) continue;
+    const after = normalized.slice(m.end, Math.min(normalized.length, m.end + 25));
+    const isLater = /^\s+(?:later|next\s+\w+|soon|eventually)\b/i.test(after);
     const quote = text.slice(m.start, m.end);
     findings.push({
-      label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
-      category: 'content', subType: null, field: 'content', source: 'rules', verified: false,
+      label: isLater ? 'UNCLEAR' : 'CONFIRMED',
+      text: isLater ? `Content timing unclear: ${quote}` : quote,
+      quote, start: m.start, end: m.end,
+      category: isLater ? 'content_unclear' : 'content', subType: null, field: 'content', source: 'rules', verified: false,
     });
   }
 
-  // 3. Client provides photos/images (with optional text/copy/content)
-  for (const m of findAll(normalized, /\b(?:i'?ll|i\s+will|we'?ll|we\s+will|client\s+will)\s+(?:send|provide|supply|give|share|upload)\s+(?:you\s+)?(?:the\s+)?(?:photos?|images?|pictures?|videos?|assets?)(?:\s+(?:and|&|,)\s+(?:content|copy|text|photos?|images?))*\b/gi)) {
+  // 3. Client provides photos/images (with optional text/copy/content/descriptions)
+  for (const m of findAll(normalized, /\b(?:i'?ll|i\s+will|we'?ll|we\s+will|we\s+can|i\s+can|client\s+will)\s+(?:send|provide|supply|give|share|upload)\s+(?:you\s+)?(?:(?:the|all|our)\s+)?(?:(?:website|page|site|product)\s+)?(?:photos?|images?|pictures?|videos?|assets?)(?:\s+(?:and|&|,)\s+(?:content|copy|text|photos?|images?|descriptions?|details|materials?))*\b/gi)) {
     if (overlapsAny(findings, m.start, m.end)) continue;
+    const after = normalized.slice(m.end, Math.min(normalized.length, m.end + 25));
+    const isLater = /^\s+(?:later|next\s+\w+|soon|eventually)\b/i.test(after);
     const quote = text.slice(m.start, m.end);
     findings.push({
-      label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
-      category: 'content', subType: null, field: 'content', source: 'rules', verified: false,
+      label: isLater ? 'UNCLEAR' : 'CONFIRMED',
+      text: isLater ? `Content timing unclear: ${quote}` : quote,
+      quote, start: m.start, end: m.end,
+      category: isLater ? 'content_unclear' : 'content', subType: null, field: 'content', source: 'rules', verified: false,
     });
   }
 
@@ -562,6 +805,59 @@ function extractInformalContent(text, existingContent = []) {
   return findings;
 }
 
+const MONTH_INDEX = {
+  january: 1, jan: 1, february: 2, feb: 2, march: 3, mar: 3, april: 4, apr: 4,
+  may: 5, june: 6, jun: 6, july: 7, jul: 7, august: 8, aug: 8,
+  september: 9, sep: 9, sept: 9, october: 10, oct: 10, november: 11, nov: 11, december: 12, dec: 12,
+};
+
+function daysInMonth(month) {
+  if (month === 2) return 29;
+  if ([4, 6, 9, 11].includes(month)) return 30;
+  return 31;
+}
+
+function isValidCalendarDate(quote) {
+  // Exact-date matches may include a leading phrase such as "by" or "before".
+  // Remove it before parsing so it cannot be mistaken for a month name.
+  const dateText = quote.replace(/^(?:(?:by|on|before|until|till)\s+|due(?:\s+on)?\s+|deadline(?:\s+is|:)?\s+|launch(?:\s+on|\s+date)?\s+)/i, '');
+  const iso = dateText.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
+  if (iso) {
+    const month = Number.parseInt(iso[2], 10);
+    const day = Number.parseInt(iso[3], 10);
+    return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(month);
+  }
+  const slash = dateText.match(/\b(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})\b/);
+  if (slash) {
+    const a = Number.parseInt(slash[1], 10);
+    const b = Number.parseInt(slash[2], 10);
+    const dmyValid = b >= 1 && b <= 12 && a >= 1 && a <= daysInMonth(b);
+    const mdyValid = a >= 1 && a <= 12 && b >= 1 && b <= daysInMonth(a);
+    return dmyValid || mdyValid;
+  }
+  const named = dateText.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\b|\b([A-Za-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?\b/i);
+  if (named) {
+    const day = Number.parseInt(named[1] || named[4], 10);
+    const monthName = (named[2] || named[3] || '').toLowerCase();
+    const month = MONTH_INDEX[monthName];
+    if (!month) return false;
+    return day >= 1 && day <= daysInMonth(month);
+  }
+  return true;
+}
+
+function isHedgedDate(text, start, end) {
+  const before = text.slice(Math.max(0, start - 25), start);
+  const after = text.slice(end, Math.min(text.length, end + 20));
+  if (/\b(?:maybe|perhaps|possibly|probably|hopefully|tentatively?|roughly|around|approx(?:imately)?|not\s+sure(?:\s+(?:about|if))?|if\s+possible)\s*$/i.test(before)) {
+    return true;
+  }
+  if (/^\s*,?\s*(?:if\s+possible|maybe|perhaps|or\s+so|tentative(?:ly)?)\b/i.test(after)) {
+    return true;
+  }
+  return false;
+}
+
 function extractDeadline(text) {
   const findings = [];
   const normalized = normalizeApostrophes(text);
@@ -577,7 +873,15 @@ function extractDeadline(text) {
     'gi'
   );
   for (const m of findAll(normalized, exactDateRe)) {
+    if (isNegatedBefore(normalized, m.start)) continue;
     const quote = text.slice(m.start, m.end);
+    if (!isValidCalendarDate(quote) || isHedgedDate(normalized, m.start, m.end)) {
+      addFindingIfNonOverlapping(findings, {
+        label: 'UNCLEAR', text: `Deadline needs confirmation: ${quote}`, quote, start: m.start, end: m.end,
+        category: 'vague_deadline', subType: 'deadline', field: 'deadline', source: 'rules', verified: false,
+      });
+      continue;
+    }
     addFindingIfNonOverlapping(findings, {
       label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
       category: 'deadline', subType: 'deadline', field: 'deadline', source: 'rules', verified: false,
@@ -591,7 +895,7 @@ function extractVagueDeadline(text, exactDeadlines = []) {
   const findings = [];
   const normalized = normalizeApostrophes(text);
 
-  const vagueDeadlineRe = /\b(?:as\s+soon\s+as\s+possible|asap|soon|quick(?:ly)?|immediately|urgent(?:ly)?|later|fast|jaldi|fatafat|turant|right\s+away|(?:before|by)\s+(?:Diwali|Christmas(?:\s+\d{4})?|Eid|Holi|New\s+Year|Navratri|Pongal|Onam)|(?:by\s+(?:the\s+)?)?(?:end|start|beginning|mid|middle)\s+of\s+(?:the\s+|this\s+|next\s+)?(?:week|month|year|quarter)|(?:within|in)\s+(?:a\s+few|few|a\s+couple\s+of|several|a|one|two|three|four|five|six|\d+)\s+(?:days?|weeks?|months?)|(?:this|next)\s+(?:week|weekend|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:by|on)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|q[1-4](?:\s+\d{4})?|(?:flexible|open|tentative)\s+(?:timeline|deadline)|(?:timeline|deadline)\s+is\s+flexible|no\s+rush)\b/gi;
+  const vagueDeadlineRe = /\b(?:as\s+soon\s+as\s+possible|as\s+early\s+as\s+possible|at\s+the\s+earliest|asap|soon|quick(?:ly)?|immediately|urgent(?:ly)?|later|fast|jaldi|fatafat|turant|right\s+away|(?:before|by)\s+(?:Diwali|Christmas(?:\s+\d{4})?|Eid|Holi|New\s+Year|Navratri|Pongal|Onam)|(?:by\s+(?:the\s+)?)?(?:end|start|beginning|mid|middle)\s+of\s+(?:the\s+|this\s+|next\s+)?(?:week|month|year|quarter|q[1-4](?:\s+\d{4})?)|(?:within|in)\s+(?:a\s+few|few|a\s+couple\s+of|several|a|one|two|three|four|five|six|\d+(?:\s*(?:-|to)\s*\d+)?)\s+(?:days?|weeks?|months?)|(?:this|next)\s+(?:week|weekend|month|year|quarter|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:by|on)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|q[1-4](?:\s+\d{4})?|(?:flexible|open|tentative)\s+(?:timeline|deadline)|(?:timeline|deadline)\s+is\s+flexible|(?:deadline|timeline|delivery(?:\s+date)?)\s*[:=-]\s*(?:tbd|n\/a|na|unknown|not\s+(?:sure|decided|set|fixed)|flexible|open)|no\s+rush)\b/gi;
   const matches = findAll(normalized, vagueDeadlineRe);
   const seenWords = new Set();
   for (const m of matches) {
@@ -635,8 +939,9 @@ function extractBudget(text) {
   const normalized = normalizeApostrophes(text);
 
   // 1. Currency codes before number: "INR 50,000", "USD 1500", "Rs. 25,000", "Rs 8000"
-  const currencyRe = /\b(?:INR|USD|EUR|GBP|CAD|AUD|Rs\.?)\s?\d[\d,]*(?:\.\d{1,2})?(?:\s?(?:k|lakh|lakhs))?(?:\s?(?:-|to)\s?(?:INR|USD|EUR|GBP|CAD|AUD|Rs\.?)?\s?\d[\d,]*(?:\.\d{1,2})?(?:\s?(?:k|lakh|lakhs))?)?\b/gi;
+  const currencyRe = /\b(?:INR|USD|EUR|GBP|CAD|AUD|Rs\.?)\s?\d+(?:,\d+)*(?:\.\d{1,2})?(?:\s?(?:k|lakh|lakhs))?(?:\s?(?:-|to)\s?(?:INR|USD|EUR|GBP|CAD|AUD|Rs\.?)?\s?\d+(?:,\d+)*(?:\.\d{1,2})?(?:\s?(?:k|lakh|lakhs))?)?\b/gi;
   for (const m of findAll(normalized, currencyRe)) {
+    if (isNegatedBefore(normalized, m.start)) continue;
     const quote = text.slice(m.start, m.end);
     addFindingIfNonOverlapping(findings, {
       label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
@@ -645,8 +950,9 @@ function extractBudget(text) {
   }
 
   // 2. Currency symbols before number (NO \b before symbol so "$2000" and "₹50,000" match!): "$2000", "₹50,000", "$1,000 - $2,000"
-  const symbolRe = /(?:[$₹€£])\s?\d[\d,]*(?:\.\d{1,2})?(?:\s?(?:k|K|M|lakh|lakhs|cr|crore))?(?:\s?(?:-|to)\s?(?:[$₹€£])?\s?\d[\d,]*(?:\.\d{1,2})?(?:\s?(?:k|K|M|lakh|lakhs))?)?/g;
+  const symbolRe = /(?:[$₹€£])\s?\d+(?:,\d+)*(?:\.\d{1,2})?(?:\s?(?:k|K|M|lakh|lakhs|cr|crore))?(?:\s?(?:-|to)\s?(?:[$₹€£])?\s?\d+(?:,\d+)*(?:\.\d{1,2})?(?:\s?(?:k|K|M|lakh|lakhs))?)?/g;
   for (const m of findAll(normalized, symbolRe)) {
+    if (isNegatedBefore(normalized, m.start)) continue;
     const quote = text.slice(m.start, m.end);
     addFindingIfNonOverlapping(findings, {
       label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
@@ -655,8 +961,9 @@ function extractBudget(text) {
   }
 
   // 3. Number followed by currency/unit: "50000 INR", "20k USD", "2 lakhs", "500 dollars"
-  const suffixRe = /\b\d[\d,]*(?:\.\d{1,2})?\s?(?:k\s+(?:INR|USD|EUR|GBP|CAD|AUD|rupees?|dollars?)|lakh|lakhs|INR|USD|EUR|GBP|CAD|AUD|dollars?|rupees?)\b/gi;
+  const suffixRe = /\b\d+(?:,\d+)*(?:\.\d{1,2})?\s?(?:k\s+(?:INR|USD|EUR|GBP|CAD|AUD|rupees?|dollars?)|lakh|lakhs|INR|USD|EUR|GBP|CAD|AUD|dollars?|rupees?)\b/gi;
   for (const m of findAll(normalized, suffixRe)) {
+    if (isNegatedBefore(normalized, m.start)) continue;
     const quote = text.slice(m.start, m.end);
     addFindingIfNonOverlapping(findings, {
       label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
@@ -664,10 +971,13 @@ function extractBudget(text) {
     });
   }
 
-  // 4. "budget is 30k", "budget around 50,000", "price: 15k"
-  const budgetWordRe = /\b(?:budget|price|cost)\s*(?:is|of|:)?\s*(?:around|about|approx\.?|under|up\s+to|max)?\s*(?:\d[\d,]*(?:\.\d{1,2})?\s?k|\d[\d,]*(?:\.\d{1,2})?)(?:\s?(?:-|to)\s?\d[\d,]*(?:\.\d{1,2})?\s?k?)?\b/gi;
+  // 4. "budget is 30k", "budget 1.5L", "budget around 40-50k" (ignore non-money units like "budget 2 weeks" or "cost of 1 item")
+  const budgetWordRe = /\b(?:budget|price|cost)\s*(?:is|of|:)?\s*(?:around|about|approx\.?|under|up\s+to|max)?\s*(\d+(?:,\d+)*(?:\.\d{1,2})?\s?[kl]|\d+(?:,\d+)*(?:\.\d{1,2})?)(?:\s?(?:-|to)\s?\d+(?:,\d+)*(?:\.\d{1,2})?\s?[kl]?)?(?!\s*(?:days?|weeks?|months?|years?|pages?|items?|products?|users?|people|mistakes?|revisions?|rounds?|concepts?|stars?|%))\b/gi;
   for (const m of findAll(normalized, budgetWordRe)) {
-    if (overlapsAny(findings, m.start, m.end)) continue;
+    if (isNegatedBefore(normalized, m.start) || overlapsAny(findings, m.start, m.end)) continue;
+    const numToken = m.match[1].replace(/,/g, '').toLowerCase();
+    const hasMultiplier = /[kl]\b/i.test(m.quote);
+    if (!hasMultiplier && Number.parseFloat(numToken) < 10) continue;
     const quote = text.slice(m.start, m.end);
     findings.push({
       label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
@@ -696,6 +1006,15 @@ function extractInformalBudget(text, exactBudgets = []) {
       });
     }
   }
+  const kvVagueBudgetRe = /\b(?:budget|price|cost)\s*[:=-]\s*(?:tbd|n\/a|na|unknown|not\s+(?:sure|decided|set|fixed)|flexible|open)\b/gi;
+  for (const m of findAll(normalized, kvVagueBudgetRe)) {
+    if (overlapsAny(exactBudgets, m.start, m.end) || overlapsAny(findings, m.start, m.end)) continue;
+    const exactQuote = text.slice(m.start, m.end);
+    findings.push({
+      label: 'UNCLEAR', text: exactQuote, quote: exactQuote, start: m.start, end: m.end,
+      category: 'vague_budget', subType: null, field: 'budget', source: 'rules', verified: false,
+    });
+  }
   return findings;
 }
 
@@ -704,7 +1023,7 @@ function extractRevisions(text) {
   const normalized = normalizeApostrophes(text);
   const countToken = `(?:unlimited|\\d+|${Object.keys(NUMBER_WORDS).filter((w) => NUMBER_WORDS[w] > 0).join('|')})`;
   const revRe = new RegExp(
-    `\\b(?:${countToken}\\s+(?:revision\\s+rounds?|rounds?\\s+of\\s+(?:revisions?|edits?)|revisions?|edits?)|revisions?\\s*:\\s*(?:\\d+|unlimited))\\b`,
+    `\\b(?:${countToken}\\s+(?:revision\\s+rounds?|rounds?\\s+of\\s+(?:revisions?|edits?|changes?|iterations?)|revisions?|edits?)|revisions?\\s*:\\s*(?:\\d+|unlimited))\\b`,
     'gi'
   );
 
@@ -789,6 +1108,22 @@ function extractLogoFields(text, fields) {
         category: 'company_name', subType: null, field: 'company_name', source: 'rules', verified: false,
       });
     }
+
+    // Capitalized subject at sentence start: "ZeroGravity is a newly launched luxury clothing startup..."
+    const subjectNameRe = /(?:^|[.!?\n]\s*)([A-Z][A-Za-z0-9&.-]{1,30})\s+is\s+(?:a|an)\s+(?:newly\s+launched\s+)?(?:[a-z]+\s+){0,3}(?:startup|company|brand|business|agency|platform|store|studio|firm|cloud\s+kitchen|app)\b/g;
+    for (const m of findAll(text, subjectNameRe)) {
+      const captured = m.match[1].trim();
+      if (!captured || /^(?:It|This|That|There|Here|Our|My|The|We|They)$/i.test(captured)) continue;
+      const offset = m.quote.indexOf(m.match[1]);
+      if (offset < 0) continue;
+      const start = m.start + offset;
+      const end = start + captured.length;
+      const quote = text.slice(start, end);
+      addFindingIfNonOverlapping(findings, {
+        label: 'CONFIRMED', text: quote, quote, start, end,
+        category: 'company_name', subType: null, field: 'company_name', source: 'rules', verified: false,
+      });
+    }
   }
 
   if (fields.includes('usage')) {
@@ -843,21 +1178,160 @@ function extractLogoFields(text, fields) {
   return findings;
 }
 
+function extractOffering(text, fields) {
+  if (!fields.includes('offering')) return [];
+  const findings = [];
+  const normalized = normalizeApostrophes(text);
+
+  // "is a newly launched luxury clothing startup operating in Pune"
+  const isARe = /\bis\s+(?:a|an)\s+([^.!?\n]{3,90}?)(?=[.!?\n]|$)/gi;
+  for (const m of findAll(normalized, isARe)) {
+    const captured = m.match[1].trim();
+    const offset = m.quote.indexOf(m.match[1]);
+    if (!captured || offset < 0) continue;
+    const start = m.start + offset;
+    const end = start + captured.length;
+    const quote = text.slice(start, end);
+    addFindingIfNonOverlapping(findings, {
+      label: 'CONFIRMED', text: quote, quote, start, end,
+      category: 'offering', subType: null, field: 'offering', source: 'rules', verified: false,
+    });
+  }
+
+  // "The company sells premium designer clothing" / "develops smart indoor gardening kits"
+  const sellsRe = /\b(?:the\s+company|the\s+startup|the\s+brand|it|we|they)\s+(?:sells|offers|provides|develops|manufactures|builds|creates|makes|runs|operates)\s+([^.,;!?\n]{3,80})/gi;
+  for (const m of findAll(normalized, sellsRe)) {
+    const captured = m.match[1].trim();
+    const offset = m.quote.indexOf(m.match[1]);
+    if (!captured || offset < 0) continue;
+    const start = m.start + offset;
+    const end = start + captured.length;
+    const quote = text.slice(start, end);
+    addFindingIfNonOverlapping(findings, {
+      label: 'CONFIRMED', text: quote, quote, start, end,
+      category: 'offering', subType: null, field: 'offering', source: 'rules', verified: false,
+    });
+  }
+
+  return findings;
+}
+
+function extractProblems(text, fields) {
+  if (!fields.includes('problems')) return [];
+  const findings = [];
+  const normalized = normalizeApostrophes(text);
+
+  // 1. Metric drops / churn ("sales have dropped by 85% in the last three months", "40% user churn")
+  const metricPatterns = [
+    /\b(?:sales|revenue|traffic|orders?|conversions?|engagement|retention|users?|customers?)\s+(?:have\s+|has\s+)?(?:dropped|fallen|declined|decreased|plummeted|shrunk|gone\s+down)(?:\s+by)?\s+[^.,;!?\n]{1,60}/gi,
+    /\b\d+%\s+(?:user\s+|customer\s+)?(?:churn|drop|decline|bounce\s+rate|cancellation\s+rate)\b/gi,
+  ];
+  for (const re of metricPatterns) {
+    for (const m of findAll(normalized, re)) {
+      const quote = text.slice(m.start, m.end);
+      addFindingIfNonOverlapping(findings, {
+        label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
+        category: 'problems', subType: null, field: 'problems', source: 'rules', verified: false,
+      });
+    }
+  }
+
+  // 2. Lists of complaints / issues / challenges ("complaints about X, Y, and Z", "facing issues with X, Y")
+  const complaintClauseRe = /\b(?:complaints?\s+(?:about|regarding|of|on)|facing\s+(?:issues?\s+(?:with|like)|challenges?\s+(?:with|like))?|struggling\s+with|issues?\s+(?:with|like|include)|problems?\s+(?:with|like|include)|pain\s+points?\s*(?:are|include|:))\s+([^.!?\n;]{1,250})/gi;
+  for (const m of findAll(normalized, complaintClauseRe)) {
+    const clauseText = m.match[1];
+    const clauseOffset = m.start + m.quote.indexOf(clauseText);
+    const delimRe = /\s*(?:,|&|\band\b)\s*/gi;
+    let cursor = 0;
+    let dm;
+    delimRe.lastIndex = 0;
+    const segments = [];
+    while ((dm = delimRe.exec(clauseText)) !== null) {
+      if (dm.index > cursor) segments.push({ raw: clauseText.slice(cursor, dm.index), relStart: cursor });
+      cursor = dm.index + dm[0].length;
+    }
+    if (cursor < clauseText.length) segments.push({ raw: clauseText.slice(cursor), relStart: cursor });
+
+    for (const seg of segments) {
+      let raw = seg.raw;
+      let relStart = seg.relStart;
+      let relEnd = relStart + raw.length;
+      const leadStrip = raw.match(/^(?:\s+|(?:and|also)\s+)+/i);
+      if (leadStrip) {
+        relStart += leadStrip[0].length;
+        raw = raw.slice(leadStrip[0].length);
+      }
+      const trailTrim = raw.match(/\s+$/);
+      if (trailTrim) {
+        relEnd -= trailTrim[0].length;
+        raw = raw.slice(0, raw.length - trailTrim[0].length);
+      }
+      if (!raw || raw.length < 3 || wordsCount(raw) > 8) continue;
+      const absStart = clauseOffset + relStart;
+      const absEnd = clauseOffset + relEnd;
+      if (overlapsAny(findings, absStart, absEnd)) continue;
+      const quote = text.slice(absStart, absEnd);
+      findings.push({
+        label: 'CONFIRMED', text: quote, quote, start: absStart, end: absEnd,
+        category: 'problems', subType: null, field: 'problems', source: 'rules', verified: false,
+      });
+    }
+  }
+
+  // 3. Standalone problem phrases when not captured above
+  const standaloneProblemRe = /\b(?:high\s+(?:order\s+)?cancellation\s+rates?|slow\s+delivery(?:\s+times?)?|delayed\s+deliveries|poor\s+(?:fabric\s+)?quality|low\s+repeat\s+customers?|user\s+churn|declining\s+sales|misleading\s+advertisements?|expensive\s+products?)\b/gi;
+  for (const m of findAll(normalized, standaloneProblemRe)) {
+    if (overlapsAny(findings, m.start, m.end)) continue;
+    const quote = text.slice(m.start, m.end);
+    findings.push({
+      label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
+      category: 'problems', subType: null, field: 'problems', source: 'rules', verified: false,
+    });
+  }
+
+  return findings;
+}
+
+function extractTargetAudience(text, fields) {
+  if (!fields.includes('target_audience')) return [];
+  const findings = [];
+  const normalized = normalizeApostrophes(text);
+  const audienceRe = /\b(?:target\s+(?:audience|customers?|users?|market)|audience)\s*(?:are|is|:)\s*([^.!?\n;]{2,80})/gi;
+  for (const m of findAll(normalized, audienceRe)) {
+    const captured = m.match[1].trim();
+    const offset = m.quote.indexOf(m.match[1]);
+    if (!captured || offset < 0) continue;
+    const start = m.start + offset;
+    const end = start + captured.length;
+    const quote = text.slice(start, end);
+    addFindingIfNonOverlapping(findings, {
+      label: 'CONFIRMED', text: quote, quote, start, end,
+      category: 'target_audience', subType: null, field: 'target_audience', source: 'rules', verified: false,
+    });
+  }
+  return findings;
+}
+
 const DEADLINE_VAGUE_WORDS = new Set([
   'asap', 'as soon as possible', 'soon', 'quickly', 'quick', 'immediately',
   'urgent', 'later', 'fast', 'jaldi', 'fatafat', 'turant',
 ]);
 
-function extractStyle(text) {
+function extractStyle(text, type) {
   const findings = [];
   const normalized = normalizeApostrophes(text);
+
+  // Skip design-word flagging on business-problem statements unless design/UI/branding is explicitly discussed
+  if (type === 'problem' && !/\b(?:design|look|feel|style|ui|ux|layout|theme|brand(?:ing)?|colou?rs?|visual|logo|website|app)\b/i.test(normalized)) {
+    return findings;
+  }
 
   // Concrete design specifications (CONFIRMED)
   const concreteDesignPatterns = [
     /#[0-9a-f]{3,6}\b/gi,
-    /\b(?:dark\s+mode|light\s+mode|dark\s+theme|light\s+theme)\b/gi,
+    /\b(?:dark\s+mode|light\s+mode|dark\s+theme|light\s+theme|material\s+design|flat\s+design)\b/gi,
     /\b(?:blue|red|green|black|white|gold|purple|orange|pink|navy|yellow|teal|pastel|earth\s+tones?)(?:\s+(?:and|&|,)\s+(?:blue|red|green|black|white|gold|purple|orange|pink|navy|yellow|teal|grey|gray|cream|beige))*\s+(?:colou?rs?|palette|theme|scheme)\b/gi,
-    /\b(?:follow\s+(?:our|the)\s+brand\s+guidelines|match\s+(?:our|the)\s+existing\s+brand)\b/gi,
+    /\b(?:follow\s+(?:our|the)\s+brand\s+guidelines|match\s+(?:our|the)\s+existing\s+brand|already\s+have\s+figma(?:\s+(?:designs?|files?))?|figma\s+(?:designs?|files?))\b/gi,
     /\bhttps?:\/\/[^\s,]+/gi,
   ];
   for (const re of concreteDesignPatterns) {
@@ -877,6 +1351,10 @@ function extractStyle(text) {
     const word = v.word.toLowerCase();
     // Skip time words - they are handled by extractVagueDeadline
     if (DEADLINE_VAGUE_WORDS.has(word)) continue;
+    // Skip "premium" when describing physical goods/clothing rather than visual design
+    if (word === 'premium' && /^\s+(?:designer\s+)?(?:clothing|apparel|fashion|food|coffee|tea|fabric|quality|products?|goods|ingredients|service|tier|plan|membership)\b/i.test(normalized.slice(v.end))) {
+      continue;
+    }
     if (seenWords.has(word)) continue;
     seenWords.add(word);
     const quote = text.slice(v.start, v.end);
@@ -906,16 +1384,19 @@ function classifyRequest(text) {
   const definitionOfDone = extractDefinitionOfDone(text, fields);
   const domainHosting = extractDomainHosting(text, fields);
   const logoFields = extractLogoFields(text, fields);
-  const style = extractStyle(text);
+  const offering = extractOffering(text, fields);
+  const problems = extractProblems(text, fields);
+  const targetAudience = extractTargetAudience(text, fields);
+  const style = extractStyle(text, type);
 
   const reservedForFeatures = [
     ...deliverables, ...pages, ...content, ...informalContent,
     ...exactDeadlines, ...vagueDeadlines, ...informalDeadlines,
     ...budgets, ...informalBudgets, ...revisions, ...domainHosting,
-    ...definitionOfDone, ...logoFields, ...style,
+    ...definitionOfDone, ...logoFields, ...offering, ...problems, ...targetAudience, ...style,
   ];
-  const features = extractFeatures(text, reservedForFeatures);
-  const informalFeatures = extractInformalFeatures(text, features);
+  const features = type === 'problem' ? [] : extractFeatures(text, reservedForFeatures);
+  const informalFeatures = type === 'problem' ? [] : extractInformalFeatures(text, features);
 
   const allFindings = [
     ...deliverables,
@@ -930,6 +1411,9 @@ function classifyRequest(text) {
     ...definitionOfDone,
     ...domainHosting,
     ...logoFields,
+    ...offering,
+    ...problems,
+    ...targetAudience,
     ...vagueDeadlines,
     ...informalDeadlines,
     ...informalBudgets,

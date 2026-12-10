@@ -123,7 +123,69 @@ test('S1 bakery website: confirmed, unclear, missing match expected results', ()
   assert.ok(qFields.includes('pages'));
   assert.ok(qFields.includes('features'));
   assert.ok(qFields.includes('design'));
-  assert.equal(result.questions.length, 5);
+  assert.equal(result.questions.length, 7);
+});
+
+test('website questions cover missing content, revisions, and completion criteria', () => {
+  const result = analyzeText('I need a website for my bakery with a contact form and online ordering.');
+  const questions = Object.fromEntries(result.questions.map((item) => [item.field, item.question]));
+  for (const field of ['content', 'revisions', 'definition_of_done']) {
+    assert.ok(questions[field], `expected a question for missing ${field}`);
+  }
+});
+
+test('negated payment mentions are not confirmed features and payment questions stay focused', () => {
+  for (const request of [
+    'Build a website with a contact form; no payment needed.',
+    'Build a website with a contact form; payment is not required.',
+    'Build a website with a contact form; payments are not needed.',
+  ]) {
+    const result = analyzeText(request);
+    const featureQuotes = result.analysis.confirmed
+      .filter((item) => item.field === 'features')
+      .map((item) => item.quote.toLowerCase());
+    assert.ok(featureQuotes.some((quote) => quote.includes('contact form')));
+    assert.ok(!featureQuotes.some((quote) => /payment|checkout/.test(quote)), request);
+  }
+
+  const positive = analyzeText('I need a project with a contact form and payment processing.');
+  const questions = Object.fromEntries(positive.questions.map((item) => [item.field, item.question]));
+  assert.equal(questions.deliverable, 'You mentioned a contact form and payments. Is this a website, a mobile app, or something else?');
+  assert.equal(questions.features, 'Which payment methods do you need to accept (for example cards, UPI, PayPal)?');
+  assert.doesNotMatch(questions.features, /currencies|gateways|refunds|invoices/i);
+});
+
+test('explicitly excluded items stay out of features and questions while remaining visible out of scope', () => {
+  const request = 'No online payment needed, just a simple contact form.';
+  const result = analyzeText(request);
+  assert.deepEqual(result.analysis.confirmed.filter((item) => item.field === 'features').map((item) => item.text), ['contact form']);
+  assert.deepEqual(result.analysis.unclear.filter((item) => item.text === 'simple').map((item) => item.quote), ['simple']);
+  assert.equal(result.analysis.excluded.length, 1);
+  assert.equal(result.analysis.excluded[0].text, 'online payment');
+  assert.equal(result.analysis.excluded[0].quote.toLowerCase(), 'no online payment needed');
+  assert.equal(request.slice(result.analysis.excluded[0].start, result.analysis.excluded[0].end), result.analysis.excluded[0].quote);
+  assert.equal(result.brief.features.includes('payment'), false);
+  assert.deepEqual(result.brief.outOfScope, ['online payment']);
+  assert.equal(result.checklist.find((item) => item.key === 'features').value, 'contact form');
+  assert.ok(!result.questions.some((item) => /payment|payments|cards|upi|paypal/i.test(item.question)));
+  assert.equal(result.trustPanel.confirmedFields, 1);
+  assert.equal(result.trustPanel.excludedItems, 1);
+
+  const annotated = analyzeText(`${request} Expect: the contact form is Confirmed, simple is Unclear, and nothing about payment appears.`);
+  assert.equal(annotated.trustPanel.totalExtractedFindings, 3);
+  assert.deepEqual(annotated.analysis.confirmed.filter((item) => item.field === 'features').map((item) => item.text), ['contact form']);
+  assert.ok(!annotated.questions.some((item) => /payment|payments|cards|upi|paypal/i.test(item.question)));
+
+  const relatedRequests = [
+    ['No logo needed.', 'logo'],
+    ['Without a blog.', 'blog'],
+    ["I don't want a mobile app.", 'mobile app'],
+  ];
+  for (const [text, excludedText] of relatedRequests) {
+    const related = analyzeText(text);
+    assert.ok(related.analysis.excluded.some((item) => item.text.toLowerCase() === excludedText), text);
+    assert.ok(!related.analysis.confirmed.some((item) => item.text.toLowerCase().includes(excludedText)), text);
+  }
 });
 
 test('S2 startup logo: no pages or payment questions', () => {
@@ -496,4 +558,178 @@ test('analyzes product/startup descriptions like TerraPod', () => {
   const qText = res.questions.map((q) => q.question).join(' | ');
   assert.match(qText, /smart indoor gardening kits/i);
   assert.match(qText, /self-watering plant pots/i);
+});
+
+
+test('handles worst-case inputs safely without false confirmations', () => {
+  // 1. Negations and non-website pivot ("not a website, mobile app; without login or payments")
+  const negReq = 'Not a website, I need a mobile app without login or payments. Does this include SEO?';
+  const negRes = analyzeText(negReq);
+  checkQuotes(negReq, negRes.analysis);
+  const negChecklist = Object.fromEntries(negRes.checklist.map((c) => [c.key, c]));
+  assert.equal(negChecklist.deliverable.status, 'CONFIRMED');
+  assert.equal(negChecklist.deliverable.value, 'mobile app');
+  assert.equal(negChecklist.features.status, 'MISSING');
+
+  // 2. Gibberish / greeting / conversational non-project phrases must NOT confirm deliverables or budgets
+  for (const nonReq of ['asdfasdf ??? 12345', 'Hi, I need some help and want to know the price. Make sure it works.', 'Looking for a freelancer, cost of 1 mistake is high.']) {
+    const res = analyzeText(nonReq);
+    checkQuotes(nonReq, res.analysis);
+    assert.equal(res.analysis.confirmed.length, 0, `expected 0 confirmed for: ${nonReq}`);
+  }
+
+  // 3. Hedged and invalid dates must be UNCLEAR, never CONFIRMED
+  const hedgedDateReq = 'Build a website, maybe by 15 March or 31 February.';
+  const hedgedRes = analyzeText(hedgedDateReq);
+  checkQuotes(hedgedDateReq, hedgedRes.analysis);
+  const hedgedChecklist = Object.fromEntries(hedgedRes.checklist.map((c) => [c.key, c]));
+  assert.equal(hedgedChecklist.deadline.status, 'UNCLEAR');
+
+  // 4. Structured key-value and bulleted requests
+  const bulletReq = 'Project: Clinic Booking Portal\nPages: 6\nDeadline: TBD\nBudget: flexible\nFeatures:\n- Patient intake\n- SMS alerts';
+  const bulletRes = analyzeText(bulletReq);
+  checkQuotes(bulletReq, bulletRes.analysis);
+  const bulletChecklist = Object.fromEntries(bulletRes.checklist.map((c) => [c.key, c]));
+  assert.equal(bulletChecklist.deliverable.status, 'CONFIRMED');
+  assert.equal(bulletChecklist.features.status, 'CONFIRMED');
+  assert.match(bulletChecklist.features.value, /Patient intake/);
+  assert.match(bulletChecklist.features.value, /SMS alerts/);
+  assert.equal(bulletChecklist.deadline.status, 'UNCLEAR');
+  assert.equal(bulletChecklist.budget.status, 'UNCLEAR');
+
+  // 5. Conflicting budgets and pages become UNCLEAR
+  const conflictReq = 'Build a 5-page website for $500. Actually make it 8 pages with a $1200 budget.';
+  const conflictRes = analyzeText(conflictReq);
+  checkQuotes(conflictReq, conflictRes.analysis);
+  const conflictChecklist = Object.fromEntries(conflictRes.checklist.map((c) => [c.key, c]));
+  assert.equal(conflictChecklist.pages.status, 'UNCLEAR');
+  assert.equal(conflictChecklist.budget.status, 'UNCLEAR');
+  assert.equal(conflictRes.brief.budget, 'Conflicting values: confirm which one');
+  assert.equal(conflictRes.brief.numberOfPages, 'Conflicting values: confirm which one');
+
+  // 6. Long repetitive input completes quickly without ReDoS
+  const longReq = `Build a website with ${'feature '.repeat(400)}and contact form.`;
+  const startMs = Date.now();
+  const longRes = analyzeText(longReq);
+  assert.ok(Date.now() - startMs < 1000, 'analysis took too long on repetitive input');
+  checkQuotes(longReq, longRes.analysis);
+});
+
+
+test('accurately handles messy phrasing, non-website types mentioning website, and non-project prose', () => {
+  // 1. Logo for a website must be classified as logo, not website
+  const logoForSite = analyzeText('I need a logo for my website, SVG and PNG, 3 concepts.');
+  const logoFields = new Set(logoForSite.checklist.map((c) => c.key));
+  assert.ok(logoFields.has('company_name'));
+  assert.ok(logoFields.has('file_formats'));
+  assert.ok(!logoFields.has('pages'));
+
+  // 2. Chatbot referencing existing website stays generic and extracts features, deadline, budget range
+  const botReq = 'Looking to build an AI chatbot for customer support on WhatsApp and our website. Should handle FAQs, order status, and escalate to human agent. Need it live before 1st Oct 2026. Budget around 40-50k.';
+  const botRes = analyzeText(botReq);
+  checkQuotes(botReq, botRes.analysis);
+  const botChecklist = Object.fromEntries(botRes.checklist.map((c) => [c.key, c]));
+  assert.ok(!botChecklist.pages, 'chatbot should not be treated as a website');
+  assert.equal(botChecklist.deliverable.status, 'CONFIRMED');
+  assert.equal(botChecklist.features.status, 'CONFIRMED');
+  assert.match(botChecklist.features.value, /order status/i);
+  assert.match(botChecklist.features.value, /escalate to human agent/i);
+  assert.equal(botChecklist.deadline.status, 'CONFIRMED');
+  assert.equal(botChecklist.budget.status, 'CONFIRMED');
+
+  // 3. Casual/slang request with indirect action features
+  const casualReq = 'hey bro can u pls make a site for my gym? ppl shld b able to see plans, join online, and contact us. asap, low budget';
+  const casualRes = analyzeText(casualReq);
+  checkQuotes(casualReq, casualRes.analysis);
+  const casualChecklist = Object.fromEntries(casualRes.checklist.map((c) => [c.key, c]));
+  assert.equal(casualChecklist.deliverable.status, 'CONFIRMED');
+  assert.equal(casualChecklist.features.status, 'CONFIRMED');
+  assert.match(casualChecklist.features.value, /see plans/i);
+  assert.match(casualChecklist.features.value, /join online/i);
+  assert.match(casualChecklist.features.value, /contact us/i);
+  assert.equal(casualChecklist.deadline.status, 'UNCLEAR');
+  assert.equal(casualChecklist.budget.status, 'UNCLEAR');
+
+  // 4. Redesign with modified pages, "all" content, changes revisions, range budget, Q3 deadline
+  const redesignReq = "Please redesign our outdated company site. Keep the 6 existing pages, add blog and dark mode, we'll supply all copy and images. 2 rounds of changes, Budget $2,500-$3,500, target end of Q3.";
+  const redesignRes = analyzeText(redesignReq);
+  checkQuotes(redesignReq, redesignRes.analysis);
+  const redesignChecklist = Object.fromEntries(redesignRes.checklist.map((c) => [c.key, c]));
+  assert.equal(redesignChecklist.deliverable.status, 'CONFIRMED');
+  assert.equal(redesignChecklist.pages.status, 'CONFIRMED');
+  assert.equal(redesignChecklist.features.status, 'CONFIRMED');
+  assert.equal(redesignChecklist.design.status, 'CONFIRMED');
+  assert.equal(redesignChecklist.content.status, 'CONFIRMED');
+  assert.equal(redesignChecklist.revisions.status, 'CONFIRMED');
+  assert.equal(redesignChecklist.budget.status, 'CONFIRMED');
+  assert.equal(redesignChecklist.deadline.status, 'UNCLEAR');
+
+  // 5. Non-project prose should not produce false deliverable confirmations
+  const proseRes = analyzeText('Science helps create a better world. Company X offers great discounts on shoes.');
+  assert.equal(proseRes.analysis.confirmed.length, 0);
+});
+
+
+test('analyzes business problem statements like ZeroGravity accurately without false vague design flags', () => {
+  const req = 'ZeroGravity is a newly launched luxury clothing startup operating in Pune. The company sells premium designer clothing, but its sales have dropped by 85% in the last three months. It has received complaints about delayed deliveries, poor fabric quality, misleading advertisements, and expensive products.';
+  const res = analyzeText(req);
+  checkQuotes(req, res.analysis);
+  assert.equal(res.unmappedFindings.length, 0);
+  assert.equal(res.analysis.unclear.length, 0);
+  const checklist = Object.fromEntries(res.checklist.map((c) => [c.key, c]));
+  assert.equal(checklist.company_name.status, 'CONFIRMED');
+  assert.equal(checklist.company_name.value, 'ZeroGravity');
+  assert.equal(checklist.offering.status, 'CONFIRMED');
+  assert.match(checklist.offering.value, /luxury clothing startup operating in Pune/i);
+  assert.match(checklist.offering.value, /premium designer clothing/i);
+  assert.equal(checklist.problems.status, 'CONFIRMED');
+  assert.match(checklist.problems.value, /sales have dropped by 85%/i);
+  assert.match(checklist.problems.value, /delayed deliveries/i);
+  assert.match(checklist.problems.value, /poor fabric quality/i);
+  assert.match(checklist.problems.value, /misleading advertisements/i);
+  assert.match(checklist.problems.value, /expensive products/i);
+  assert.equal(checklist.deliverable.status, 'MISSING');
+  const qText = res.questions.map((q) => q.question).join(' | ');
+  assert.match(qText, /ZeroGravity/);
+});
+
+
+test('handles combined logo and website requests accurately', () => {
+  const req = 'My brother wants a logo for his gym and I need a website.';
+  const res = analyzeText(req);
+  checkQuotes(req, res.analysis);
+  assert.equal(res.unmappedFindings.length, 0);
+  const checklist = Object.fromEntries(res.checklist.map((c) => [c.key, c]));
+  assert.ok(checklist.pages, 'should include website checklist fields when a separate website is requested');
+  assert.equal(checklist.deliverable.status, 'CONFIRMED');
+  assert.match(checklist.deliverable.value, /logo for his gym/i);
+  assert.match(checklist.deliverable.value, /website/i);
+  assert.equal(res.brief.projectPurpose, 'Create logo for his gym and website');
+  const pagesQ = res.questions.find((q) => q.field === 'pages');
+  assert.ok(pagesQ && !/on the logo/i.test(pagesQ.question), 'pages question should refer to the website, not the logo');
+});
+
+test('logo-only requests ask natural questions for every missing field and count only quoted points', () => {
+  const request = "I don't need a website, I only need a logo";
+  const result = analyzeText(request);
+  checkQuotes(request, result.analysis);
+
+  assert.equal(result.analysis.confirmed.length, 1);
+  assert.equal(result.analysis.confirmed[0].field, 'deliverable');
+  assert.equal(result.trustPanel.confirmedFields, 1);
+  assert.equal(result.trustPanel.missingFields, 8);
+  assert.equal(result.trustPanel.totalExtractedFindings, 2);
+  assert.equal(result.trustPanel.totalExtractedFindings, result.verifiedQuotes.length);
+
+  const byField = Object.fromEntries(result.questions.map((item) => [item.field, item.question]));
+  assert.deepEqual(Object.keys(byField), ['deadline', 'budget', 'usage', 'company_name', 'design', 'file_formats', 'concepts', 'revisions']);
+  assert.equal(byField.deadline, 'When do you need it by?');
+  assert.equal(byField.budget, "What's your budget range?");
+  assert.equal(byField.company_name, 'What exact name or text should appear on the logo?');
+  assert.match(byField.design, /share two or three logos you like, and what you like about them/i);
+  assert.match(byField.design, /colors or fonts/i);
+  assert.match(byField.file_formats, /file formats/i);
+  assert.match(byField.concepts, /how many initial logo concepts/i);
+  assert.match(byField.revisions, /how many revision rounds/i);
+  assert.ok(!/for the logo/i.test(byField.design));
 });
