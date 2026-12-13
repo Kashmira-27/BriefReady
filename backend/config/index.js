@@ -13,5 +13,9 @@ module.exports = {
   rateLimitWindowMs: parsePositiveInt(process.env.RATE_LIMIT_WINDOW_MS, 900000),
   rateLimitMax: parsePositiveInt(process.env.RATE_LIMIT_MAX, 300),
   maxRequestTextLength: parsePositiveInt(process.env.MAX_REQUEST_TEXT_LENGTH, 12000),
-  aiEnabled: process.env.AI_ENABLED === 'true'
+  aiEnabled: process.env.AI_ENABLED === 'true',
+  aiApiKey: process.env.AI_API_KEY || '',
+  aiModel: process.env.OPENAI_MODEL || '',
+  aiTimeoutMs: 12000,
+  requestTimeoutMs: 15000,
 };

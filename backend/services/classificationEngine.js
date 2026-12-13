@@ -1,5 +1,6 @@
 const { detectVagueWords } = require('./vagueWordDetector');
 const { normalizeWithMap } = require('../utils/normalizer');
+const { analyzeLocalizedText } = require('./languageProcessor');
 
 const NUMBER_WORDS = {
   zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
@@ -125,7 +126,9 @@ function escapeRegExp(str) {
 }
 
 function normalizeApostrophes(text) {
-  return text.replace(/\u2019/g, "'").replace(/\u2018/g, "'");
+  const digits = '०१२३४५६७८९';
+  return text.replace(/[०-९]/g, (digit) => String(digits.indexOf(digit)))
+    .replace(/\u2019/g, "'").replace(/\u2018/g, "'");
 }
 
 function findAll(text, regex) {
@@ -1368,8 +1371,13 @@ function extractStyle(text, type) {
 }
 
 function classifyRequest(text) {
-  const type = detectType(text);
-  const fields = TYPE_FIELDS[type];
+  const localized = analyzeLocalizedText(text);
+  const detectedType = detectType(text);
+  const type = detectedType === 'generic' && localized.type !== 'generic' ? localized.type : detectedType;
+  const fields = [...TYPE_FIELDS[type]];
+  for (const localField of localized.findings.map((item) => item.field)) {
+    if (localField && !fields.includes(localField)) fields.push(localField);
+  }
 
   const deliverables = extractDeliverable(text, type);
   const pages = extractPages(text, fields);
@@ -1399,6 +1407,7 @@ function classifyRequest(text) {
   const informalFeatures = type === 'problem' ? [] : extractInformalFeatures(text, features);
 
   const allFindings = [
+    ...localized.findings,
     ...deliverables,
     ...pages,
     ...features,

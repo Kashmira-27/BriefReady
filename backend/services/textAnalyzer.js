@@ -3,9 +3,15 @@ const { verifyFindings } = require('./quoteVerifier');
 const { generateBrief } = require('./briefGenerator');
 const { generateQuestions } = require('./questionGenerator');
 const { detectVagueWords } = require('./vagueWordDetector');
+const { analyzeLocalizedText } = require('./languageProcessor');
 
-function analyzeText(originalText) {
-  const { findings, type, fields } = classifyRequest(originalText);
+function analyzeText(originalText, { additionalFindings = [], replaceFields = [] } = {}) {
+  const classified = classifyRequest(originalText);
+  const replaced = new Set(replaceFields);
+  const findings = classified.findings
+    .filter((item) => !item.field || !replaced.has(item.field))
+    .concat(additionalFindings);
+  const { type, fields } = classified;
   const { accepted, rejected } = verifyFindings(originalText, findings);
 
   const confirmed = accepted.filter((item) => item.label === 'CONFIRMED');
@@ -30,7 +36,7 @@ function analyzeText(originalText) {
       }
       fieldStatus[item.field] = { status: 'CONFIRMED', value: list.join('; ') };
     } else if (item.label === 'UNCLEAR' && fieldStatus[item.field].status === 'MISSING') {
-      fieldStatus[item.field] = { status: 'UNCLEAR', value: 'To be confirmed' };
+      fieldStatus[item.field] = { status: 'UNCLEAR', value: item.text === 'Conflicting values' ? item.text : 'To be confirmed' };
     }
   }
 
@@ -79,10 +85,13 @@ function analyzeText(originalText) {
   const brief = generateBrief(accepted, type);
   // Exclusions are recorded for the brief, never used as question-generation context.
   const questions = generateQuestions(accepted.filter((item) => item.label !== 'EXCLUDED'), type, checklist);
-  const vagueWords = detectVagueWords(originalText);
+  const localized = analyzeLocalizedText(originalText);
+  const vagueWords = [...detectVagueWords(originalText), ...localized.vagueWords]
+    .sort((a, b) => a.start - b.start)
+    .filter((item, index, list) => list.findIndex((other) => other.start === item.start && other.end === item.end) === index);
 
   return {
-    success: true, originalText,
+    success: true, originalText, language: localized.language,
     analysis: { confirmed, unclear, missing, excluded },
     verifiedQuotes,
     rejectedQuotes: rejected,

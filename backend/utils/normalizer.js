@@ -1,31 +1,55 @@
+// Normalize one grapheme at a time so every normalized UTF-16 code unit keeps
+// the complete span of the source grapheme that produced it.
+const segmenter = typeof Intl.Segmenter === 'function'
+  ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+  : null;
+
+function graphemes(input) {
+  if (segmenter) return [...segmenter.segment(input)].map(({ segment, index }) => ({ segment, index }));
+  // Fallback still keeps combining marks attached to their preceding code point.
+  const parts = [];
+  let offset = 0;
+  for (const character of input) {
+    if (/\p{M}/u.test(character) && parts.length) parts[parts.length - 1].segment += character;
+    else parts.push({ segment: character, index: offset });
+    offset += character.length;
+  }
+  return parts;
+}
+
 function normalizeWithMap(input) {
+  const source = String(input);
   let normalized = '';
   const startMap = [];
   const endMap = [];
   let inWhitespace = false;
 
-  for (let i = 0; i < input.length; i += 1) {
-    const character = input[i];
-    if (/\s/u.test(character)) {
+  for (const { segment, index } of graphemes(source)) {
+    const end = index + segment.length;
+    if (/^\s+$/u.test(segment)) {
       if (normalized.length && !inWhitespace) {
         normalized += ' ';
-        startMap.push(i);
-        endMap.push(i + 1);
+        startMap.push(index);
+        endMap.push(end);
       } else if (inWhitespace && normalized.length) {
-        endMap[endMap.length - 1] = i + 1;
+        endMap[endMap.length - 1] = end;
       }
       inWhitespace = true;
       continue;
     }
-    const folded = character.toLocaleLowerCase('en-US');
+
+    const folded = segment.normalize('NFC').toLocaleLowerCase('en-US');
     for (const unit of folded) {
       const ch = unit === '\u2019' || unit === '\u2018' ? "'" : unit;
       normalized += ch;
-      startMap.push(i);
-      endMap.push(i + 1);
+      for (let i = 0; i < ch.length; i += 1) {
+        startMap.push(index);
+        endMap.push(end);
+      }
     }
     inWhitespace = false;
   }
+
   if (normalized.endsWith(' ')) {
     normalized = normalized.slice(0, -1);
     startMap.pop();
@@ -34,4 +58,8 @@ function normalizeWithMap(input) {
   return { normalized, startMap, endMap };
 }
 
-module.exports = { normalizeWithMap };
+function normalizeText(input) {
+  return String(input).normalize('NFC');
+}
+
+module.exports = { normalizeWithMap, normalizeText, graphemes };

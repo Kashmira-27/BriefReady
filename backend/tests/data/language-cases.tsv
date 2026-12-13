@@ -1,0 +1,61 @@
+id	language	expected	sentence
+1	hi	CONFIRMED	मुझे 20 दिसंबर तक वेबसाइट चाहिए।
+2	hi	CONFIRMED	मेरा बजट 5000 रुपये है।
+3	hi	CONFIRMED	हमें 3 सोशल मीडिया पोस्ट चाहिए।
+4	hi	CONFIRMED	यह प्रोजेक्ट कॉलेज के छात्रों के लिए है।
+5	hi	CONFIRMED	डिलीवरी सोमवार को करनी है।
+6	hi	CONFIRMED	मुझे लाल और सफेद रंग की थीम चाहिए।
+7	hi	CONFIRMED	कुल 10 पेज बनाने हैं।
+8	hi	CONFIRMED	मीटिंग 15 जनवरी को होगी।
+9	hi	CONFIRMED	मुझे हिंदी में कंटेंट चाहिए।
+10	hi	CONFIRMED	क्लाइंट ने 2 लोगो डिजाइन मांगे हैं।
+11	hi	UNCLEAR	मुझे वेबसाइट जल्दी चाहिए।
+12	hi	UNCLEAR	बजट अभी तय नहीं हुआ है।
+13	hi	UNCLEAR	शायद अगले हफ्ते तक काम हो जाएगा।
+14	hi	UNCLEAR	कुछ अच्छे डिजाइन बना देना।
+15	hi	UNCLEAR	मुझे लगता है कि 5000 रुपये काफी होंगे।
+16	hi	UNCLEAR	डिलीवरी की तारीख बाद में बताएंगे।
+17	hi	UNCLEAR	थोड़ा मॉडर्न लुक चाहिए।
+18	hi	UNCLEAR	जितने पेज जरूरी हों उतने बना देना।
+19	hi	UNCLEAR	अभी कोई फाइनल निर्णय नहीं लिया है।
+20	hi	UNCLEAR	शायद हमें एक लोगो भी चाहिए।
+21	hi	CONFIRMED	मला २५ डिसेंबरपर्यंत वेबसाइट हवी आहे.
+22	hi	CONFIRMED	माझे बजेट ५००० रुपये आहे.
+23	hi	CONFIRMED	आम्हाला तीन पोस्ट तयार करायच्या आहेत.
+24	hi	CONFIRMED	ही वेबसाइट कॉलेजच्या विद्यार्थ्यांसाठी आहे.
+25	hi	CONFIRMED	कामाची अंतिम तारीख १० जानेवारी आहे.
+26	hi	CONFIRMED	मला निळ्या आणि पांढऱ्या रंगांची थीम हवी आहे.
+27	hi	CONFIRMED	एकूण पाच पेज तयार करायची आहेत.
+28	hi	CONFIRMED	मी सोमवारपर्यंत पैसे देईन.
+29	hi	CONFIRMED	मला मराठी भाषेत मजकूर हवा आहे.
+30	hi	CONFIRMED	क्लायंटने दोन लोगो मागितले आहेत.
+31	mr	UNCLEAR	मला वेबसाइट लवकर हवी आहे.
+32	mr	UNCLEAR	बजेट अजून ठरलेले नाही.
+33	mr	UNCLEAR	कदाचित पुढच्या आठवड्यात काम पूर्ण होईल.
+34	mr	UNCLEAR	काही छान डिझाइन्स तयार करा.
+35	mr	UNCLEAR	मला वाटते की ५००० रुपये पुरेसे असतील.
+36	mr	UNCLEAR	डिलिव्हरीची तारीख नंतर सांगू.
+37	mr	UNCLEAR	थोडा आधुनिक लूक हवा आहे.
+38	mr	UNCLEAR	गरजेनुसार पेज तयार करा.
+39	mr	UNCLEAR	अजून अंतिम निर्णय घेतलेला नाही.
+40	mr	UNCLEAR	कदाचित आम्हाला लोगोही हवा असेल.
+41	mr	CONFIRMED	मला २५ डिसेंबरपर्यंत वेबसाइट हवी आहे.
+42	mr	CONFIRMED	माझे बजेट ५००० रुपये आहे.
+43	mr	CONFIRMED	आम्हाला तीन पोस्ट तयार करायच्या आहेत.
+44	mr	CONFIRMED	ही वेबसाइट कॉलेजच्या विद्यार्थ्यांसाठी आहे.
+45	mr	CONFIRMED	कामाची अंतिम तारीख १० जानेवारी आहे.
+46	mr	CONFIRMED	मला निळ्या आणि पांढऱ्या रंगांची थीम हवी आहे.
+47	mr	CONFIRMED	एकूण पाच पेज तयार करायची आहेत.
+48	mr	CONFIRMED	मी सोमवारपर्यंत पैसे देईन.
+49	mr	CONFIRMED	मला मराठी भाषेत मजकूर हवा आहे.
+50	mr	CONFIRMED	क्लायंटने दोन लोगो मागितले आहेत.
+51	mixed	CONFIRMED	Mujhe 20 December tak website chahiye.
+52	mixed	CONFIRMED	Maza budget 5000 rupaye aahe.
+53	mixed	CONFIRMED	Hume 3 social media posts chahiye.
+54	mixed	CONFIRMED	Website college students ke liye banani hai.
+55	mixed	CONFIRMED	कामाची deadline 10 January आहे.
+56	mixed	UNCLEAR	Website jaldi chahiye, exact date nahi hai.
+57	mixed	UNCLEAR	Budget abhi final nahi hua hai.
+58	mixed	UNCLEAR	Kadachit next week paryant complete hoil.
+59	mixed	UNCLEAR	थोडा modern look हवा आहे, बाकी नंतर ठरवू.
+60	mixed	UNCLEAR	Maybe 5000 rupaye enough honge.

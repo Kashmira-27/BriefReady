@@ -1,22 +1,53 @@
-const { aiEnabled } = require('../config');
-const { verifyFindings } = require('./quoteVerifier');
+const config = require('../config');
+const { getOpenAiSuggestions } = require('./aiProvider');
 
-// Provider-neutral hook: pass an async function that returns candidate findings.
-// AI candidates are suggestions only; quote verification is mandatory. This service
-// never writes AI results into the final brief.
-async function getVerifiedAiSuggestions(originalText, provider) {
-  if (!aiEnabled || typeof provider !== 'function') return [];
-  try {
-    const candidates = await provider(originalText);
-    if (!Array.isArray(candidates)) return [];
-    const safeCandidates = candidates
-      .filter((item) => item && ['CONFIRMED', 'UNCLEAR'].includes(item.label) && typeof item.text === 'string' && typeof item.quote === 'string')
-      .map((item) => ({ ...item, source: 'ai' }));
-    return verifyFindings(originalText, safeCandidates).accepted.filter((item) => item.verified);
-  } catch {
-    // An unavailable AI provider must not break rule-based analysis.
-    return [];
-  }
+const MAX_AI_LENGTH = 4000;
+const MAX_SUGGESTIONS = 6;
+
+function aiFailure(status) {
+  return { used: false, status, suggestions: [], setAside: 0 };
 }
 
-module.exports = { getVerifiedAiSuggestions };
+async function getAiResult(originalText, enabled, provider = getOpenAiSuggestions) {
+  if (!enabled) return aiFailure('off');
+  if (originalText.length > MAX_AI_LENGTH) return aiFailure('too_long');
+  if (!config.aiEnabled && provider === getOpenAiSuggestions) return aiFailure('unavailable');
+  let candidates;
+  try {
+    candidates = await provider(originalText);
+  } catch (error) {
+    const status = ['timeout', 'unavailable', 'invalid'].includes(error?.code) ? error.code : 'unavailable';
+    return aiFailure(status);
+  }
+  if (!Array.isArray(candidates)) return aiFailure('invalid');
+
+  let setAside = Math.max(0, candidates.length - MAX_SUGGESTIONS);
+  const suggestions = [];
+  for (const candidate of candidates.slice(0, MAX_SUGGESTIONS)) {
+    if (!candidate || typeof candidate.quote !== 'string' || typeof candidate.reason !== 'string' || typeof candidate.question !== 'string') {
+      setAside += 1;
+      continue;
+    }
+    // AI quotes are checked as literal source substrings. Normalized or fuzzy
+    // quote matching is intentionally not used for this trust boundary.
+    if (!candidate.quote || !originalText.includes(candidate.quote)) {
+      setAside += 1;
+      continue;
+    }
+    const secret = config.aiApiKey;
+    if (secret && [candidate.reason, candidate.question].some((value) => value.includes(secret))) {
+      setAside += 1;
+      continue;
+    }
+    suggestions.push({
+      quote: candidate.quote,
+      reason: candidate.reason.slice(0, 500),
+      question: candidate.question.slice(0, 500),
+      label: 'UNCLEAR',
+      source: 'ai',
+    });
+  }
+  return { used: true, status: setAside ? 'invalid' : 'ok', suggestions, setAside };
+}
+
+module.exports = { getAiResult, MAX_AI_LENGTH, MAX_SUGGESTIONS };

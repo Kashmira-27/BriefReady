@@ -1,6 +1,13 @@
 node_modules
 .env
 data/
+!data/
+data/*
+!data/*.json
+tests/data/
+!tests/data/
+tests/data/*
+!tests/data/*.tsv
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal

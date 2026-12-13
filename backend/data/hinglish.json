@@ -1,0 +1,18 @@
+{
+  "languageMarkers": ["mujhe", "chahiye", "banana hai", "banani hai", "ke liye", "jaldi", "aur", "accha", "sundar"],
+  "deliverableTerms": ["website", "mobile app", "app", "logo"],
+  "requirementIntent": ["chahiye", "banana hai", "banani hai", "banwana hai"],
+  "vague": [
+    { "phrase": "jaldi", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "fatafat", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "turant", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "accha", "field": "design", "text": "Specify a visual style or reference" },
+    { "phrase": "sundar", "field": "design", "text": "Specify a visual style or reference" },
+    { "phrase": "shayad", "field": "uncertainty", "text": "Confirm whether this is a requirement" },
+    { "phrase": "budget abhi final nahi hua", "field": "budget", "text": "Confirm a budget range" },
+    { "phrase": "rupaye enough honge", "field": "budget", "text": "Confirm a budget range" }
+  ],
+  "negation": ["nahi", "mat", "bina", "nahi chahiye"],
+  "hedging": ["shayad", "lagbhag", "ho sakta hai"],
+  "dates": ["aaj", "kal", "agle hafte", "agle mahine", "diwali"]
+}

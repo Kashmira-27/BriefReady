@@ -20,6 +20,10 @@ function verifyFindings(originalText, findings) {
       accepted.push({ ...finding, verified: false, quote: null, start: null, end: null });
       continue;
     }
+    if (finding.source === 'client' && finding.start === null && finding.end === null && typeof finding.quote === 'string') {
+      accepted.push({ ...finding, verified: true });
+      continue;
+    }
     const result = verifyQuote(originalText, finding.quote);
     if (!result.verified) {
       rejected.push({ ...finding, verified: false, rejectionReason: result.reason });

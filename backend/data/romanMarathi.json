@@ -1,0 +1,18 @@
+{
+  "languageMarkers": ["mala", "havi", "have", "pahije", "banvaychi", "sathi", "krupaya", "aani", "aahe"],
+  "deliverableTerms": ["website", "mobile app", "app", "logo"],
+  "requirementIntent": ["havi", "have", "hava", "pahije", "banvaychi aahe", "banvaycha aahe"],
+  "vague": [
+    { "phrase": "lavkar", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "chhan", "field": "design", "text": "Specify a visual style or reference" },
+    { "phrase": "sundar", "field": "design", "text": "Specify a visual style or reference" },
+    { "phrase": "modern", "field": "design", "text": "Specify a visual style or reference" },
+    { "phrase": "kadhachit", "field": "uncertainty", "text": "Confirm whether this is a requirement" },
+    { "phrase": "kadhachit next week", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "abhi final nahi hua", "field": "budget", "text": "Confirm a budget range" },
+    { "phrase": "rupaye enough honge", "field": "budget", "text": "Confirm a budget range" }
+  ],
+  "negation": ["nahi", "nako", "shivay", "vina"],
+  "hedging": ["kadhachit", "bahudha", "sadharan", "javalpas"],
+  "dates": ["aaj", "udya", "pudhchya athavdyat", "pudhchya mahinyat", "diwali"]
+}

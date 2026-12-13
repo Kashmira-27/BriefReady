@@ -1,0 +1,38 @@
+{
+  "languageMarkers": ["मुझे", "चाहिए", "बनाना है", "बनानी है", "के लिए", "कृपया", "और", "होगा", "होगी"],
+  "deliverableTerms": ["वेबसाइट", "मोबाइल ऐप", "ऐप", "लोगो"],
+  "requirementIntent": ["चाहिए", "बनाना है", "बनानी है", "बनवाना है", "बनवानी है", "है", "हैं"],
+  "requirementPhrases": [
+    { "phrase": "वेबसाइट चाहिए", "field": "deliverable", "label": "CONFIRMED", "category": "deliverable", "text": "वेबसाइट", "question": "वेबसाइट में क्या शामिल होना चाहिए?" },
+    { "phrase": "वेबसाइट बनानी है", "field": "deliverable", "label": "CONFIRMED", "category": "deliverable", "text": "वेबसाइट", "question": "वेबसाइट में क्या शामिल होना चाहिए?" },
+    { "phrase": "मोबाइल ऐप चाहिए", "field": "deliverable", "label": "CONFIRMED", "category": "deliverable", "text": "मोबाइल ऐप", "question": "मोबाइल ऐप में क्या शामिल होना चाहिए?" },
+    { "phrase": "लोगो चाहिए", "field": "deliverable", "label": "CONFIRMED", "category": "deliverable", "text": "लोगो", "question": "लोगो पर कौन सा नाम और शैली होनी चाहिए?" }
+  ],
+  "vague": [
+    { "phrase": "जल्दी", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "जल्द से जल्द", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "अच्छा", "field": "design", "text": "Specify a visual style or reference" },
+    { "phrase": "सुंदर", "field": "design", "text": "Specify a visual style or reference" },
+    { "phrase": "आधुनिक", "field": "design", "text": "Specify a visual style or reference" },
+    { "phrase": "मॉडर्न", "field": "design", "text": "Specify a visual style or reference" },
+    { "phrase": "शायद", "field": "uncertainty", "text": "Confirm whether this is a requirement" },
+    { "phrase": "पता नहीं", "field": "uncertainty", "text": "Clarify this requirement" },
+    { "phrase": "कल", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "अगले सप्ताह", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "अगले महीने", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "दिवाली तक", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "अगले हफ्ते", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "बजट अभी तय नहीं हुआ", "field": "budget", "text": "Confirm a budget range" },
+    { "phrase": "बाद में बताएंगे", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "अच्छे डिजाइन", "field": "design", "text": "Specify a visual style or reference" },
+    { "phrase": "कोई फाइनल निर्णय नहीं", "field": "deliverable", "text": "Confirm the project requirements" },
+    { "phrase": "जितने पेज जरूरी हों", "field": "pages", "text": "Specify the number of pages" },
+    { "phrase": "फाइनल निर्णय नहीं", "field": "deliverable", "text": "Confirm the project requirements" }
+  ],
+  "negation": ["नहीं", "मत", "बिना", "न चाहिए"],
+  "hedging": ["शायद", "संभवतः", "लगभग", "हो सकता है", "मुझे लगता है", "काफी होंगे"],
+  "dates": ["आज", "कल", "अगले सप्ताह", "अगले महीने", "दीवाली"],
+  "months": ["जनवरी", "फरवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "सितम्बर", "अक्टूबर", "नवंबर", "नवम्बर", "दिसंबर", "दिसम्बर"],
+  "weekdays": ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"],
+  "numberWords": { "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5, "छह": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10 }
+}

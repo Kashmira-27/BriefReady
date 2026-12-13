@@ -1,0 +1,36 @@
+{
+  "languageMarkers": ["मला", "हवी", "हवे", "पाहिजे", "बनवायची", "साठी", "कृपया", "आणि", "आहे"],
+  "deliverableTerms": ["वेबसाइट", "मोबाइल अॅप", "अॅप", "लोगो"],
+  "requirementIntent": ["हवी", "हवे", "हवा", "पाहिजे", "बनवायची आहे", "बनवायचा आहे", "आहे", "आहेत"],
+  "requirementPhrases": [
+    { "phrase": "वेबसाइट हवी", "field": "deliverable", "label": "CONFIRMED", "category": "deliverable", "text": "वेबसाइट", "question": "वेबसाइटमध्ये कोणती कामे असावीत?" },
+    { "phrase": "वेबसाइट पाहिजे", "field": "deliverable", "label": "CONFIRMED", "category": "deliverable", "text": "वेबसाइट", "question": "वेबसाइटमध्ये कोणती कामे असावीत?" },
+    { "phrase": "वेबसाइट बनवायची आहे", "field": "deliverable", "label": "CONFIRMED", "category": "deliverable", "text": "वेबसाइट", "question": "वेबसाइटमध्ये कोणती कामे असावीत?" },
+    { "phrase": "मोबाइल अॅप हवे", "field": "deliverable", "label": "CONFIRMED", "category": "deliverable", "text": "मोबाइल अॅप", "question": "मोबाइल अॅपमध्ये कोणती कामे असावीत?" },
+    { "phrase": "लोगो हवा", "field": "deliverable", "label": "CONFIRMED", "category": "deliverable", "text": "लोगो", "question": "लोगोवर कोणते नाव आणि शैली हवी?" }
+  ],
+  "vague": [
+    { "phrase": "लवकर", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "छान", "field": "design", "text": "Specify a visual style or reference" },
+    { "phrase": "सुंदर", "field": "design", "text": "Specify a visual style or reference" },
+    { "phrase": "आधुनिक", "field": "design", "text": "Specify a visual style or reference" },
+    { "phrase": "थोडा आधुनिक लूक", "field": "design", "text": "Specify a visual style or reference" },
+    { "phrase": "कदाचित", "field": "uncertainty", "text": "Confirm whether this is a requirement" },
+    { "phrase": "माहित नाही", "field": "uncertainty", "text": "Clarify this requirement" },
+    { "phrase": "उद्या", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "पुढच्या आठवड्यात", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "पुढच्या महिन्यात", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "दिवाळीपर्यंत", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "बजेट अजून ठरलेले नाही", "field": "budget", "text": "Confirm a budget range" },
+    { "phrase": "तारीख नंतर सांगू", "field": "deadline", "text": "Specify an exact delivery date" },
+    { "phrase": "छान डिझाइन्स", "field": "design", "text": "Specify a visual style or reference" },
+    { "phrase": "अंतिम निर्णय घेतलेला नाही", "field": "deliverable", "text": "Confirm the project requirements" },
+    { "phrase": "गरजेनुसार पेज", "field": "pages", "text": "Specify the number of pages" }
+  ],
+  "negation": ["नाही", "नको", "शिवाय", "विना"],
+  "hedging": ["कदाचित", "बहुधा", "साधारण", "जवळपास", "मला वाटते", "पुरेसे असतील"],
+  "dates": ["आज", "उद्या", "पुढच्या आठवड्यात", "पुढच्या महिन्यात", "दिवाळी"],
+  "months": ["जानेवारी", "फेब्रुवारी", "मार्च", "एप्रिल", "मे", "जून", "जुलै", "ऑगस्ट", "सप्टेंबर", "ऑक्टोबर", "नोव्हेंबर", "डिसेंबर"],
+  "weekdays": ["सोमवार", "मंगळवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"],
+  "numberWords": { "एक": 1, "दोन": 2, "तीन": 3, "चार": 4, "पाच": 5, "सहा": 6, "सात": 7, "आठ": 8, "नऊ": 9, "दहा": 10 }
+}
