@@ -1,10 +1,12 @@
 const config = require('../config');
 
 class AiProviderError extends Error {
-  constructor(code, message) {
+  constructor(code, message, details = {}) {
     super(message);
     this.name = 'AiProviderError';
     this.code = code;
+    this.reason = details.reason || code;
+    this.httpStatus = details.httpStatus || null;
   }
 }
 
@@ -18,20 +20,55 @@ const SYSTEM_PROMPT = [
   'If no clarification is useful, return an empty list.',
 ].join(' ');
 
-async function getAiSuggestions(requestText) {
-  if (!config.aiApiKey || !config.aiModel) {
-    throw new AiProviderError('unavailable', 'AI provider configuration is incomplete.');
+function stripJsonCodeFence(text) {
+  const match = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return match ? match[1].trim() : text;
+}
+
+async function classifyHttpFailure(response) {
+  let reason = 'http_error';
+  if (response.status === 429) reason = 'rate_limited';
+  else if (response.status === 401 || response.status === 403) reason = 'invalid_api_key';
+  else if (response.status === 404) reason = 'model_not_found';
+  else if (response.status >= 500) reason = 'provider_error';
+  else if (response.status === 400) {
+    reason = 'bad_request';
+    try {
+      const errBody = await response.json();
+      const apiReason = errBody?.error?.details?.[0]?.reason || '';
+      const apiMsg = typeof errBody?.error?.message === 'string' ? errBody.error.message : '';
+      if (apiReason === 'API_KEY_INVALID' || /api key not valid/i.test(apiMsg)) {
+        reason = 'invalid_api_key';
+      }
+    } catch {
+      // Keep generic bad_request reason if error payload is non-JSON.
+    }
   }
+  return new AiProviderError('unavailable', 'AI provider request failed.', {
+    reason,
+    httpStatus: response.status,
+  });
+}
+
+async function getAiSuggestions(requestText) {
+  const apiKey = typeof config.aiApiKey === 'string' ? config.aiApiKey.trim() : '';
+  const model = typeof config.aiModel === 'string' ? config.aiModel.trim().replace(/^models\//i, '') : '';
+  if (!apiKey || !model) {
+    throw new AiProviderError('unavailable', 'AI provider configuration is incomplete.', {
+      reason: !apiKey ? 'missing_api_key' : 'missing_model',
+    });
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config.aiTimeoutMs);
   try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.aiModel)}:generateContent`;
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const response = await fetch(endpoint, {
       method: 'POST',
       signal: controller.signal,
       headers: {
         'content-type': 'application/json',
-        'x-goog-api-key': config.aiApiKey,
+        'x-goog-api-key': apiKey,
       },
       body: JSON.stringify({
         systemInstruction: {
@@ -49,28 +86,45 @@ async function getAiSuggestions(requestText) {
         },
       }),
     });
-    if (!response.ok) throw new AiProviderError('unavailable', 'AI provider request failed.');
+
+    if (!response.ok) {
+      throw await classifyHttpFailure(response);
+    }
+
     let payload;
     try { payload = await response.json(); }
-    catch { throw new AiProviderError('invalid', 'AI provider returned invalid JSON.'); }
+    catch {
+      throw new AiProviderError('invalid', 'AI provider returned invalid JSON.', { reason: 'invalid_http_json' });
+    }
 
     const parts = payload?.candidates?.[0]?.content?.parts;
-    const content = Array.isArray(parts)
-      ? parts.map((part) => (typeof part?.text === 'string' ? part.text : '')).join('').trim()
+    const rawContent = Array.isArray(parts)
+      ? parts
+        .filter((part) => !part?.thought && typeof part?.text === 'string')
+        .map((part) => part.text)
+        .join('')
+        .trim()
       : '';
-    if (!content) throw new AiProviderError('invalid', 'AI provider returned an unexpected response.');
+    const content = stripJsonCodeFence(rawContent);
+    if (!content) {
+      throw new AiProviderError('invalid', 'AI provider returned an unexpected response.', { reason: 'empty_response' });
+    }
 
     let parsed;
     try { parsed = JSON.parse(content); }
-    catch { throw new AiProviderError('invalid', 'AI provider returned invalid suggestion JSON.'); }
+    catch {
+      throw new AiProviderError('invalid', 'AI provider returned invalid suggestion JSON.', { reason: 'invalid_suggestion_json' });
+    }
     if (!parsed || !Array.isArray(parsed.suggestions)) {
-      throw new AiProviderError('invalid', 'AI provider returned an unexpected suggestion structure.');
+      throw new AiProviderError('invalid', 'AI provider returned an unexpected suggestion structure.', { reason: 'invalid_structure' });
     }
     return parsed.suggestions;
   } catch (error) {
-    if (error.name === 'AbortError') throw new AiProviderError('timeout', 'AI provider timed out.');
+    if (error.name === 'AbortError') {
+      throw new AiProviderError('timeout', 'AI provider timed out.', { reason: 'timeout' });
+    }
     if (error instanceof AiProviderError) throw error;
-    throw new AiProviderError('unavailable', 'AI provider is unavailable.');
+    throw new AiProviderError('unavailable', 'AI provider is unavailable.', { reason: 'network_error' });
   } finally {
     clearTimeout(timer);
   }

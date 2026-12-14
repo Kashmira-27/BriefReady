@@ -8,18 +8,32 @@ function aiFailure(status) {
   return { used: false, status, suggestions: [], setAside: 0 };
 }
 
+function logAiFallback(status, error) {
+  // Never log API keys, provider payloads, or user request text.
+  const details = { status, reason: error?.reason || status };
+  if (error?.httpStatus) details.httpStatus = error.httpStatus;
+  console.warn('[BriefReady AI]', JSON.stringify(details));
+}
+
 async function getAiResult(originalText, enabled, provider = getAiSuggestions) {
   if (!enabled) return aiFailure('off');
   if (originalText.length > MAX_AI_LENGTH) return aiFailure('too_long');
-  if (!config.aiEnabled && provider === getAiSuggestions) return aiFailure('unavailable');
+  if (!config.aiEnabled && provider === getAiSuggestions) {
+    logAiFallback('unavailable', { reason: 'ai_disabled' });
+    return aiFailure('unavailable');
+  }
   let candidates;
   try {
     candidates = await provider(originalText);
   } catch (error) {
     const status = ['timeout', 'unavailable', 'invalid'].includes(error?.code) ? error.code : 'unavailable';
+    logAiFallback(status, error);
     return aiFailure(status);
   }
-  if (!Array.isArray(candidates)) return aiFailure('invalid');
+  if (!Array.isArray(candidates)) {
+    logAiFallback('invalid', { reason: 'non_array_candidates' });
+    return aiFailure('invalid');
+  }
 
   let setAside = Math.max(0, candidates.length - MAX_SUGGESTIONS);
   const suggestions = [];

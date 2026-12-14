@@ -1001,6 +1001,142 @@ test('Gemini AI provider sends untrusted request JSON and parses candidates', as
   }
 });
 
+test('Gemini AI provider handles thought parts, invalid keys, rate limits, timeouts, malformed JSON, and network errors', async () => {
+  const previousKey = config.aiApiKey;
+  const previousModel = config.aiModel;
+  const previousFetch = globalThis.fetch;
+  config.aiApiKey = '  test-gemini-key  ';
+  config.aiModel = 'models/gemini-2.5-flash';
+
+  try {
+    // 1. Ignores thought parts and strips markdown code fences
+    globalThis.fetch = async (url) => {
+      assert.ok(url.endsWith('/v1beta/models/gemini-2.5-flash:generateContent'));
+      return {
+        ok: true,
+        async json() {
+          return {
+            candidates: [{
+              content: {
+                parts: [
+                  { text: 'internal reasoning', thought: true },
+                  { text: '```json\n{"suggestions":[{"quote":"5 pages","reason":"Need page names","question":"Which 5 pages do you need?"}]}\n```' },
+                ],
+              },
+            }],
+          };
+        },
+      };
+    };
+    const parsed = await getAiSuggestions('I need a website with 5 pages.');
+    assert.equal(parsed.length, 1);
+    assert.equal(parsed[0].quote, '5 pages');
+
+    // 2. Invalid API key (400 API_KEY_INVALID and 403)
+    globalThis.fetch = async () => ({
+      ok: false,
+      status: 400,
+      async json() {
+        return { error: { code: 400, status: 'INVALID_ARGUMENT', message: 'API key not valid.', details: [{ reason: 'API_KEY_INVALID' }] } };
+      },
+    });
+    await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'unavailable' && err.reason === 'invalid_api_key');
+
+    globalThis.fetch = async () => ({ ok: false, status: 403, async json() { return {}; } });
+    await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'unavailable' && err.reason === 'invalid_api_key');
+
+    // 3. Rate limit (429)
+    globalThis.fetch = async (url, init) => {
+      if (String(url).startsWith('https://generativelanguage.googleapis.com/')) {
+        return { ok: false, status: 429, async json() { return {}; } };
+      }
+      return previousFetch(url, init);
+    };
+    await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'unavailable' && err.reason === 'rate_limited');
+
+    // 4. Timeout (AbortError)
+    globalThis.fetch = async () => { throw Object.assign(new Error('aborted'), { name: 'AbortError' }); };
+    await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'timeout');
+
+    // 5. Invalid HTTP JSON, invalid suggestion JSON, and invalid structure
+    globalThis.fetch = async () => ({ ok: true, async json() { throw new SyntaxError('bad json'); } });
+    await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'invalid');
+
+    globalThis.fetch = async () => ({ ok: true, async json() { return { candidates: [{ content: { parts: [{ text: '{not json' }] } }] }; } });
+    await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'invalid');
+
+    globalThis.fetch = async () => ({ ok: true, async json() { return { candidates: [{ content: { parts: [{ text: '{"other":[]}' }] } }] }; } });
+    await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'invalid');
+
+    // 6. Network failure
+    globalThis.fetch = async () => { throw new TypeError('fetch failed'); };
+    await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'unavailable' && err.reason === 'network_error');
+  } finally {
+    globalThis.fetch = previousFetch;
+    config.aiApiKey = previousKey;
+    config.aiModel = previousModel;
+  }
+});
+
+test('AI disabled and Gemini HTTP errors fall back cleanly to rule-based analysis without leaking secrets', async () => {
+  const previousEnabled = config.aiEnabled;
+  const previousKey = config.aiApiKey;
+  const previousModel = config.aiModel;
+  const previousFetch = globalThis.fetch;
+  const previousWarn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args.join(' '));
+
+  const requestText = 'I need a website for my bakery with 5 pages and a budget of 10000 rupees.';
+  const baseline = analyzeText(requestText);
+  const app = require('../server');
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once('listening', resolve));
+
+  try {
+    // AI disabled globally
+    config.aiEnabled = false;
+    const disabled = await getAiResult(requestText, true);
+    assert.deepEqual(disabled, { used: false, status: 'unavailable', suggestions: [], setAside: 0 });
+
+    // AI enabled, Gemini returns 429 rate limit -> HTTP 200 rule-based fallback
+    config.aiEnabled = true;
+    config.aiApiKey = 'super-secret-gemini-key-value';
+    config.aiModel = 'gemini-2.5-flash';
+    globalThis.fetch = async (url, init) => {
+      if (String(url).startsWith('https://generativelanguage.googleapis.com/')) {
+        return { ok: false, status: 429, async json() { return {}; } };
+      }
+      return previousFetch(url, init);
+    };
+
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/analyze`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.55' },
+      body: JSON.stringify({ requestText, useAi: true }),
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.deepEqual(body.ai, { used: false, status: 'unavailable', suggestions: [], setAside: 0 });
+    assert.deepEqual(body.analysis, baseline.analysis);
+    assert.deepEqual(body.checklist, baseline.checklist);
+    assert.deepEqual(body.brief, baseline.brief);
+    assert.deepEqual(body.readiness, baseline.readiness);
+
+    const joinedLogs = warnings.join('\n');
+    assert.equal(joinedLogs.includes('super-secret-gemini-key-value'), false);
+    assert.equal(joinedLogs.includes(requestText), false);
+    assert.ok(joinedLogs.includes('rate_limited'));
+  } finally {
+    console.warn = previousWarn;
+    globalThis.fetch = previousFetch;
+    config.aiEnabled = previousEnabled;
+    config.aiApiKey = previousKey;
+    config.aiModel = previousModel;
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test('production CORS allows only the configured Vercel origin', () => {
   const options = { isDev: false, clientOrigins: ['https://brief-ready-ns5a.vercel.app'] };
   assert.equal(isOriginAllowed('https://brief-ready-ns5a.vercel.app', options), true);
