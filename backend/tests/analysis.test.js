@@ -956,8 +956,9 @@ test('Gemini AI provider sends untrusted request JSON and parses candidates', as
   const previousKey = config.aiApiKey;
   const previousModel = config.aiModel;
   const previousFetch = globalThis.fetch;
-  config.aiApiKey = 'test-gemini-key';
-  config.aiModel = 'gemini-2.5-flash';
+  assert.equal(config.defaultGeminiModel, 'gemini-3.5-flash-lite');
+  config.aiApiKey = ' "test-gemini-key" ';
+  config.aiModel = 'gemini-3.5-flash-lite';
   let capturedUrl = '';
   let capturedInit = null;
   globalThis.fetch = async (url, init) => {
@@ -987,10 +988,11 @@ test('Gemini AI provider sends untrusted request JSON and parses candidates', as
   try {
     const suggestions = await getAiSuggestions('I need a bakery website.');
     assert.ok(capturedUrl.includes('generativelanguage.googleapis.com'));
-    assert.ok(capturedUrl.includes('gemini-2.5-flash:generateContent'));
+    assert.ok(capturedUrl.includes('gemini-3.5-flash-lite:generateContent'));
     assert.equal(capturedInit.headers['x-goog-api-key'], 'test-gemini-key');
     const body = JSON.parse(capturedInit.body);
     assert.equal(body.generationConfig.responseMimeType, 'application/json');
+    assert.ok(body.generationConfig.responseSchema);
     assert.equal(body.contents[0].parts[0].text, JSON.stringify({ requestText: 'I need a bakery website.' }));
     assert.equal(suggestions.length, 1);
     assert.equal(suggestions[0].quote, 'a bakery website');
@@ -1001,17 +1003,17 @@ test('Gemini AI provider sends untrusted request JSON and parses candidates', as
   }
 });
 
-test('Gemini AI provider handles thought parts, invalid keys, rate limits, timeouts, malformed JSON, and network errors', async () => {
+test('Gemini AI provider handles thought parts, HTTP 400/401/403/404/429/500, retries, timeouts, empty/malformed JSON, and network errors', async () => {
   const previousKey = config.aiApiKey;
   const previousModel = config.aiModel;
   const previousFetch = globalThis.fetch;
   config.aiApiKey = '  test-gemini-key  ';
-  config.aiModel = 'models/gemini-2.5-flash';
+  config.aiModel = 'models/gemini-3.5-flash-lite';
 
   try {
     // 1. Ignores thought parts and strips markdown code fences
     globalThis.fetch = async (url) => {
-      assert.ok(url.endsWith('/v1beta/models/gemini-2.5-flash:generateContent'));
+      assert.ok(url.endsWith('/v1beta/models/gemini-3.5-flash-lite:generateContent'));
       return {
         ok: true,
         async json() {
@@ -1032,33 +1034,83 @@ test('Gemini AI provider handles thought parts, invalid keys, rate limits, timeo
     assert.equal(parsed.length, 1);
     assert.equal(parsed[0].quote, '5 pages');
 
-    // 2. Invalid API key (400 API_KEY_INVALID and 403)
-    globalThis.fetch = async () => ({
-      ok: false,
-      status: 400,
-      async json() {
-        return { error: { code: 400, status: 'INVALID_ARGUMENT', message: 'API key not valid.', details: [{ reason: 'API_KEY_INVALID' }] } };
-      },
-    });
+    // 2. Permanent auth/config errors (400, 401, 403, 404) do NOT retry
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      return {
+        ok: false,
+        status: 400,
+        async json() {
+          return { error: { code: 400, status: 'INVALID_ARGUMENT', message: 'API key not valid.', details: [{ reason: 'API_KEY_INVALID' }] } };
+        },
+      };
+    };
     await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'unavailable' && err.reason === 'invalid_api_key');
+    assert.equal(calls, 1);
 
-    globalThis.fetch = async () => ({ ok: false, status: 403, async json() { return {}; } });
-    await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'unavailable' && err.reason === 'invalid_api_key');
+    calls = 0;
+    globalThis.fetch = async () => { calls += 1; return { ok: false, status: 401, async json() { return {}; } }; };
+    await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'unavailable' && err.reason === 'unauthorized');
+    assert.equal(calls, 1);
 
-    // 3. Rate limit (429)
+    calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      return {
+        ok: false,
+        status: 403,
+        async json() {
+          return { error: { code: 403, status: 'PERMISSION_DENIED', message: 'Permission denied on the service.' } };
+        },
+      };
+    };
+    await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'unavailable' && err.reason === 'permission_denied');
+    assert.equal(calls, 1);
+
+    calls = 0;
+    globalThis.fetch = async () => { calls += 1; return { ok: false, status: 404, async json() { return {}; } }; };
+    await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'unavailable' && err.reason === 'model_not_found');
+    assert.equal(calls, 1);
+
+    // 3. Rate limit (429) does NOT retry
+    calls = 0;
     globalThis.fetch = async (url, init) => {
       if (String(url).startsWith('https://generativelanguage.googleapis.com/')) {
+        calls += 1;
         return { ok: false, status: 429, async json() { return {}; } };
       }
       return previousFetch(url, init);
     };
     await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'unavailable' && err.reason === 'rate_limited');
+    assert.equal(calls, 1);
 
-    // 4. Timeout (AbortError)
-    globalThis.fetch = async () => { throw Object.assign(new Error('aborted'), { name: 'AbortError' }); };
+    // 4. Temporary 500 error retries once and succeeds if retry recovers
+    calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      if (calls === 1) return { ok: false, status: 500, async json() { return {}; } };
+      return {
+        ok: true,
+        async json() {
+          return { candidates: [{ content: { parts: [{ text: '{"suggestions":[]}' }] } }] };
+        },
+      };
+    };
+    const recovered = await getAiSuggestions('I need a website.');
+    assert.deepEqual(recovered, []);
+    assert.equal(calls, 2);
+
+    // 5. Timeout (AbortError) does NOT retry
+    calls = 0;
+    globalThis.fetch = async () => { calls += 1; throw Object.assign(new Error('aborted'), { name: 'AbortError' }); };
     await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'timeout');
+    assert.equal(calls, 1);
 
-    // 5. Invalid HTTP JSON, invalid suggestion JSON, and invalid structure
+    // 6. Empty response, invalid HTTP JSON, invalid suggestion JSON, and invalid structure
+    globalThis.fetch = async () => ({ ok: true, async json() { return { candidates: [] }; } });
+    await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'invalid' && err.reason === 'empty_response');
+
     globalThis.fetch = async () => ({ ok: true, async json() { throw new SyntaxError('bad json'); } });
     await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'invalid');
 
@@ -1068,9 +1120,11 @@ test('Gemini AI provider handles thought parts, invalid keys, rate limits, timeo
     globalThis.fetch = async () => ({ ok: true, async json() { return { candidates: [{ content: { parts: [{ text: '{"other":[]}' }] } }] }; } });
     await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'invalid');
 
-    // 6. Network failure
-    globalThis.fetch = async () => { throw new TypeError('fetch failed'); };
+    // 7. Network failure retries once then returns unavailable
+    calls = 0;
+    globalThis.fetch = async () => { calls += 1; throw new TypeError('fetch failed'); };
     await assert.rejects(getAiSuggestions('I need a website.'), (err) => err.code === 'unavailable' && err.reason === 'network_error');
+    assert.equal(calls, 2);
   } finally {
     globalThis.fetch = previousFetch;
     config.aiApiKey = previousKey;
@@ -1078,7 +1132,7 @@ test('Gemini AI provider handles thought parts, invalid keys, rate limits, timeo
   }
 });
 
-test('AI disabled and Gemini HTTP errors fall back cleanly to rule-based analysis without leaking secrets', async () => {
+test('AI disabled and Gemini HTTP 403/429 errors fall back cleanly to rule-based analysis without leaking secrets', async () => {
   const previousEnabled = config.aiEnabled;
   const previousKey = config.aiApiKey;
   const previousModel = config.aiModel;
@@ -1099,13 +1153,19 @@ test('AI disabled and Gemini HTTP errors fall back cleanly to rule-based analysi
     const disabled = await getAiResult(requestText, true);
     assert.deepEqual(disabled, { used: false, status: 'unavailable', suggestions: [], setAside: 0 });
 
-    // AI enabled, Gemini returns 429 rate limit -> HTTP 200 rule-based fallback
+    // AI enabled, Gemini returns 403 PERMISSION_DENIED -> HTTP 200 rule-based fallback
     config.aiEnabled = true;
     config.aiApiKey = 'super-secret-gemini-key-value';
-    config.aiModel = 'gemini-2.5-flash';
+    config.aiModel = 'gemini-3.5-flash-lite';
     globalThis.fetch = async (url, init) => {
       if (String(url).startsWith('https://generativelanguage.googleapis.com/')) {
-        return { ok: false, status: 429, async json() { return {}; } };
+        return {
+          ok: false,
+          status: 403,
+          async json() {
+            return { error: { code: 403, status: 'PERMISSION_DENIED', message: 'Permission denied on the service.' } };
+          },
+        };
       }
       return previousFetch(url, init);
     };
@@ -1126,7 +1186,7 @@ test('AI disabled and Gemini HTTP errors fall back cleanly to rule-based analysi
     const joinedLogs = warnings.join('\n');
     assert.equal(joinedLogs.includes('super-secret-gemini-key-value'), false);
     assert.equal(joinedLogs.includes(requestText), false);
-    assert.ok(joinedLogs.includes('rate_limited'));
+    assert.ok(joinedLogs.includes('permission_denied'));
   } finally {
     console.warn = previousWarn;
     globalThis.fetch = previousFetch;

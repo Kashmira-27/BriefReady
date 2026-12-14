@@ -34,7 +34,7 @@ The API listens on `http://localhost:3001` by default. `npm run dev` starts it w
 | `MAX_REQUEST_TEXT_LENGTH` | `12000` | Maximum request text length for analysis and merge. |
 | `AI_ENABLED` | `false` | Enables the configured Google Gemini suggestion adapter when set to `true`. |
 | `AI_API_KEY` | unset | Google Gemini API key (`x-goog-api-key`). Store only in the backend deployment environment. |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Google Gemini model identifier (also reads `AI_MODEL` if set). |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Google Gemini model identifier (also reads `AI_MODEL` if set). |
 
 AI requests have a 4,000 character cap and a 12 second provider timeout. An AI request without provider configuration falls back to the rule based response with `ai.status: "unavailable"`.
 
@@ -525,7 +525,7 @@ server.js
 - `utils/normalizer.js` normalizes one grapheme at a time and keeps source spans for every normalized UTF-16 code unit. `Intl.Segmenter` keeps combining marks with their source grapheme; equivalent Unicode forms are matched while returned offsets still refer to the original request. Devanagari digits are converted only in the rule engine's matching copy; they occupy the same UTF-16 width, so original offsets remain usable.
 - `textAnalyzer.js` assembles findings, the checklist, brief, questions, trust counts, and readiness. Only verified rule findings and explicitly validated client answers feed the brief.
 - `mergeService.js` validates each answer and calls the analysis pipeline with field replacements. It has no database calls.
-- `aiProvider.js` is a Google Gemini adapter (`generateContent` with `responseMimeType: "application/json"`). User text is passed as untrusted JSON data, and the API key stays in server environment variables. `aiSuggestionService.js` validates response structure, limits results to six, verifies literal quotes, and marks accepted suggestions `UNCLEAR` with source `ai`.
+- `aiProvider.js` is a Google Gemini adapter (`generateContent` with `responseMimeType: "application/json"` and `responseSchema`, retrying transient `5xx`/network failures once while failing fast on `400`/`401`/`403`/`404`/`429`). User text is passed as untrusted JSON data, and the API key stays in server environment variables. `aiSuggestionService.js` validates response structure, limits results to six, verifies literal quotes, and marks accepted suggestions `UNCLEAR` with source `ai`.
 - `server.js` configures Helmet, exact origin CORS, a general rate limit, a stricter analysis route limit, JSON/body limits, Render proxy trust, health checks, and JSON error handling.
 
 ## Security and reliability
@@ -542,7 +542,7 @@ node tests/analysis.test.js
 
 The suite covers S1–S5, R6, R7, quote invariants, English/Hinglish behavior, production CORS allow/deny rules, merge validation/conflicts, mocked AI responses (including Gemini request/response parsing and partial quote rejection) and failures, missing AI configuration, generic internal errors, invalid quotes, repeated requests, route rate limiting, and the team's supplied 60 case Hindi/Marathi acceptance set. The cases are preserved in `tests/data/hindi_marathi_test_sentences.json`. The regression test checks expected language and request type, every required label/field/quote anchor, prohibited confirmations, no-confirmation cases, and that finding offsets slice the exact original text. Optional (`required: false`) expectations are treated as stretch cases.
 
-Latest completed direct test run: **41 passed, 0 failed, 0 skipped** (`node tests/analysis.test.js`).
+Latest completed direct test run: **43 passed, 0 failed, 0 skipped** (`npm test` and `node tests/analysis.test.js`). Run `npm run test:gemini` with a local `AI_API_KEY` to test the live Gemini API without exposing secrets.
 
 ## Directory structure
 
@@ -552,6 +552,7 @@ backend/
   controllers/            HTTP validation and response assembly
   data/                   language vocabulary JSON files
   routes/                 Express endpoint declarations
+  scripts/                live Gemini connectivity verification script
   services/               classification, merge, brief, AI, and quote logic
   tests/                  Node test suite
   utils/                  Unicode normalization and offset mapping
@@ -564,7 +565,7 @@ shared/                   captured endpoint sample JSON files
 
 ## Deployment notes and known limitations
 
-Render can start the service with `npm start`; it binds to `PORT`. Set `NODE_ENV=production`, `CLIENT_ORIGIN=https://brief-ready-ns5a.vercel.app`, `AI_ENABLED=true`, `AI_API_KEY=<your-gemini-key>`, and optionally `GEMINI_MODEL=gemini-2.5-flash` in Render's environment configuration. The production CORS default uses this exact Vercel origin, and local tests verify allow/deny behavior.
+Render can start the service with `npm start`; it binds to `PORT`. Set `NODE_ENV=production`, `CLIENT_ORIGIN=https://brief-ready-ns5a.vercel.app`, `AI_ENABLED=true`, `AI_API_KEY=<your-gemini-key>`, and `GEMINI_MODEL=gemini-3.5-flash-lite` in Render's environment configuration. Run `npm run test:gemini` locally to verify live Gemini connectivity without exposing your key. The production CORS default uses this exact Vercel origin, and local tests verify allow/deny behavior.
 
 The sample JSON files in `shared/` were captured locally against the Express app (`analyze-en-ai-on.sample.json` used a mocked AI provider). Once deployed to Render with `AI_API_KEY` set, verify `/health`, `/api/analyze` (AI off and on, Hindi and Marathi), and `/api/merge` against the live Render URL and refresh `shared/*.sample.json` from the live responses if needed.
 

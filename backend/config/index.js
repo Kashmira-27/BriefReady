@@ -5,11 +5,16 @@ const parsePositiveInt = (value, fallback) => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 };
 
-const normalizeEnv = (value) => (typeof value === 'string' ? value.trim() : '');
+const normalizeEnv = (value) => {
+  if (typeof value !== 'string') return '';
+  return value.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+};
+
 const normalizeModelName = (value) => normalizeEnv(value).replace(/^models\//i, '');
 
 const nodeEnv = normalizeEnv(process.env.NODE_ENV) || 'development';
 const productionClientDefault = 'https://brief-ready-ns5a.vercel.app';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 module.exports = {
   port: parsePositiveInt(process.env.PORT, 3001),
@@ -21,7 +26,8 @@ module.exports = {
   maxRequestTextLength: parsePositiveInt(process.env.MAX_REQUEST_TEXT_LENGTH, 12000),
   aiEnabled: normalizeEnv(process.env.AI_ENABLED).toLowerCase() === 'true',
   aiApiKey: normalizeEnv(process.env.AI_API_KEY),
-  aiModel: normalizeModelName(process.env.GEMINI_MODEL || process.env.AI_MODEL || 'gemini-2.5-flash'),
+  aiModel: normalizeModelName(process.env.GEMINI_MODEL || process.env.AI_MODEL || DEFAULT_GEMINI_MODEL),
+  defaultGeminiModel: DEFAULT_GEMINI_MODEL,
   aiTimeoutMs: 12000,
   requestTimeoutMs: 15000,
 };
