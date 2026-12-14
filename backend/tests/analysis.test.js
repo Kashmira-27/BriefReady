@@ -4,6 +4,7 @@ const { analyzeText } = require('../services/textAnalyzer');
 const { verifyQuote } = require('../services/quoteVerifier');
 const { normalizeWithMap } = require('../utils/normalizer');
 const { getAiResult } = require('../services/aiSuggestionService');
+const { classifyRequest } = require('../services/classificationEngine');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -765,33 +766,30 @@ test('localized negation is not confirmed and Roman Hindi/Marathi are marked mix
   assert.equal(romanMarathi.language, 'mixed');
 });
 
-test('the supplied Hindi/Marathi 60 sentence set meets each supplied label without false confirmations', () => {
-  const fixture = fs.readFileSync(path.join(__dirname, 'data', 'language-cases.tsv'), 'utf8').trim().split(/\r?\n/);
-  const rows = fixture.slice(1).map((line) => {
-    const [id, language, expected, ...sentence] = line.split('\t');
-    return { id: Number(id), language, expected, sentence: sentence.join('\t') };
-  });
-  assert.equal(rows.length, 60);
-  // The supplied language column is preserved as received; rows 21–30 are
-  // Marathi Devanagari but are tagged "hi", so language checks use the text.
-  for (const [id, expectedLanguage] of [[1, 'hi'], [21, 'mr'], [51, 'mixed'], [56, 'mixed']]) {
-    const item = rows.find((row) => row.id === id);
-    assert.equal(analyzeText(item.sentence).language, expectedLanguage, `case ${id}: detected language`);
-  }
-  for (const item of rows) {
-    const result = analyzeText(item.sentence);
-    assert.ok(['en', 'hi', 'mr', 'mixed'].includes(result.language), `case ${item.id}: unsupported language value`);
-    const confirmed = result.analysis.confirmed;
-    const unclear = result.analysis.unclear;
-    if (item.expected === 'CONFIRMED') {
-      assert.ok(confirmed.length > 0, `case ${item.id} (${item.language}) expected a confirmed extraction`);
-    } else {
-      assert.ok(unclear.length > 0, `case ${item.id} (${item.language}) expected an unclear extraction`);
-      const unclearFields = new Set(unclear.map((finding) => finding.field));
-      assert.equal(confirmed.some((finding) => unclearFields.has(finding.field)), false, `case ${item.id} falsely confirmed an unclear field`);
+test('the supplied Hindi/Marathi acceptance dataset satisfies each required finding and safety rule', () => {
+  const dataset = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'hindi_marathi_test_sentences.json'), 'utf8'));
+  assert.equal(dataset.cases.length, 60);
+  for (const item of dataset.cases) {
+    const result = analyzeText(item.text);
+    const type = classifyRequest(item.text).type;
+    const findings = [...result.analysis.confirmed, ...result.analysis.unclear, ...result.analysis.excluded];
+    assert.equal(result.language, item.language, `${item.id}: language`);
+    assert.equal(type, item.type, `${item.id}: request type`);
+
+    for (const expected of item.expected.filter((entry) => entry.required)) {
+      assert.ok(findings.some((finding) => finding.label === expected.label && finding.field === expected.field && finding.quote?.includes(expected.anchor)),
+        `${item.id}: missing ${expected.label} ${expected.field} anchored by ${expected.anchor}`);
     }
-    for (const finding of [...confirmed, ...unclear]) {
-      assert.equal(item.sentence.slice(finding.start, finding.end), finding.quote, `case ${item.id}: original quote offsets`);
+    for (const anchor of item.mustNotConfirm || []) {
+      assert.equal(result.analysis.confirmed.some((finding) => finding.quote?.includes(anchor)), false,
+        `${item.id}: must not confirm ${anchor}`);
+    }
+    if (item.noConfirmedAtAll) {
+      assert.equal(result.analysis.confirmed.length, 0, `${item.id}: expected no confirmed findings`);
+    }
+    for (const finding of [...findings, ...result.analysis.missing]) {
+      if (finding.quote === null) continue;
+      assert.equal(item.text.slice(finding.start, finding.end), finding.quote, `${item.id}: source offsets for ${finding.quote}`);
     }
   }
 });

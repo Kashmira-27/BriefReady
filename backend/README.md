@@ -172,7 +172,9 @@ Run the suite with `npm test`. In this Windows environment, Node's test runner w
 node tests/analysis.test.js
 ```
 
-The suite covers S1–S5, R6, R7, quote invariants, English/Hinglish behavior, merge validation/conflicts, mocked AI responses and failures, invalid quotes, repeated requests, route rate limiting, and the supplied 60 sentence Hindi/Marathi acceptance set. That set is kept verbatim in `tests/data/language-cases.tsv`; its language column has Marathi rows tagged `hi`, so expected classification is checked from each sentence rather than treating that metadata as a language oracle.
+The suite covers S1–S5, R6, R7, quote invariants, English/Hinglish behavior, merge validation/conflicts, mocked AI responses and failures, invalid quotes, repeated requests, route rate limiting, and the team's supplied 60 case Hindi/Marathi acceptance set. The cases are preserved in `tests/data/hindi_marathi_test_sentences.json`. The regression test checks expected language and request type, every required label/field/quote anchor, prohibited confirmations, no-confirmation cases, and that finding offsets slice the exact original text. Optional (`required: false`) expectations are treated as stretch cases.
+
+Latest completed direct test run: **37 passed, 0 failed, 0 skipped** (`node tests/analysis.test.js`).
 
 ## Directory structure
 

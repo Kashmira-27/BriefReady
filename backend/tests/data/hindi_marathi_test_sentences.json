@@ -1,0 +1,1379 @@
+{
+  "about": "60 Hindi and Marathi client requests with the expected result. 'anchor' = the finding's quote must contain this text. label CONFIRMED/UNCLEAR is the required status for that field. 'required': false means stretch (nice to have). 'mustNotConfirm' = NO finding with status CONFIRMED may have a quote containing this text. 'noConfirmedAtAll' = the request must produce no CONFIRMED finding. For every finding, requestText.slice(start, end) must equal the quote (offsets in the original string, even with zero-width characters and different nukta forms). 'type' = expected request type (website, logo or generic). Fields: deliverable, pages, features, content, design, deadline, budget, revisions, definition_of_done, domain_hosting, company_name, usage, file_formats, concepts.",
+  "cases": [
+    {
+      "id": "H01",
+      "language": "hi",
+      "text": "मुझे अपनी बेकरी के लिए एक वेबसाइट चाहिए।",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "H02",
+      "language": "hi",
+      "text": "मुझे अपने स्टार्टअप के लिए एक लोगो चाहिए, मॉडर्न और सिंपल।",
+      "type": "logo",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "लोगो",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "design",
+          "anchor": "मॉडर्न",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "design",
+          "anchor": "सिंपल",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "H03",
+      "language": "hi",
+      "text": "मुझे एक वेबसाइट चाहिए जो सुंदर दिखे और जल्दी बन जाए।",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "design",
+          "anchor": "सुंदर",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "जल्दी",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "H04",
+      "language": "hi",
+      "text": "कृपया १५ मार्च तक ५ पेज की वेबसाइट बना दीजिए।",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "deadline",
+          "anchor": "१५ मार्च",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "pages",
+          "anchor": "५ पेज",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": "Devanagari digits"
+    },
+    {
+      "id": "H05",
+      "language": "hi",
+      "text": "मुझे 5 पेज की वेबसाइट चाहिए, 15 मार्च तक।",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "deadline",
+          "anchor": "15 मार्च",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "pages",
+          "anchor": "5 पेज",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": "Latin digits in Hindi text"
+    },
+    {
+      "id": "H06",
+      "language": "hi",
+      "text": "हमारा बजट ₹50,000 है और हमें ऑनलाइन ऑर्डर फॉर्म वाली वेबसाइट चाहिए।",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "budget",
+          "anchor": "₹50,000",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "features",
+          "anchor": "ऑर्डर फॉर्म",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "H07",
+      "language": "hi",
+      "text": "बजट अभी तय नहीं है, पर वेबसाइट चाहिए।",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "budget",
+          "anchor": "बजट अभी तय नहीं",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "H08",
+      "language": "hi",
+      "text": "मुझे वेबसाइट नहीं चाहिए, सिर्फ़ लोगो चाहिए।",
+      "type": "logo",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "लोगो",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [
+        "वेबसाइट"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "negation"
+    },
+    {
+      "id": "H09",
+      "language": "hi",
+      "text": "ऑनलाइन पेमेंट नहीं चाहिए, बस एक संपर्क फॉर्म चाहिए।",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "features",
+          "anchor": "संपर्क फॉर्म",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [
+        "पेमेंट"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "negation"
+    },
+    {
+      "id": "H10",
+      "language": "hi",
+      "text": "शायद ब्लॉग भी जोड़ना पड़े, अभी पक्का नहीं है।",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "UNCLEAR",
+          "field": "features",
+          "anchor": "ब्लॉग",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [
+        "ब्लॉग"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "hedge"
+    },
+    {
+      "id": "H11",
+      "language": "hi",
+      "text": "मुझे वेबसाइट चाहिए, शायद ब्लॉग के साथ।",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "features",
+          "anchor": "ब्लॉग",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [
+        "ब्लॉग"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "hedge"
+    },
+    {
+      "id": "H12",
+      "language": "hi",
+      "text": "फोटो मैं खुद भेज दूँगा।",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "content",
+          "anchor": "फोटो",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "H13",
+      "language": "hi",
+      "text": "टेक्स्ट और फोटो मैं दूँगा, बाकी आप देख लीजिए।",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "content",
+          "anchor": "टेक्स्ट और फोटो",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "H14",
+      "language": "hi",
+      "text": "दिवाली से पहले चाहिए।",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "दिवाली से पहले",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "H15",
+      "language": "hi",
+      "text": "मुझे यह जल्द से जल्द चाहिए।",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "जल्द से जल्द",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "H16",
+      "language": "hi",
+      "text": "अगले हफ्ते तक हो जाए तो अच्छा रहेगा।",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "अगले हफ्ते",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "H17",
+      "language": "hi",
+      "text": "महीने के आखिर तक चाहिए।",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "महीने के आखिर",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "H18",
+      "language": "hi",
+      "text": "क्या आप मेरे लिए एक वेबसाइट बना सकते हैं? आपकी फीस कितनी होगी?",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [
+        "फीस"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "question: no budget finding"
+    },
+    {
+      "id": "H19",
+      "language": "hi",
+      "text": "मुझे ज़ोमैटो जैसी वेबसाइट चाहिए।",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [
+        "ज़ोमैटो"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "reference to another brand is not a requirement"
+    },
+    {
+      "id": "H20",
+      "language": "hi",
+      "text": "मेरी पहले से एक वेबसाइट है, पर वह पुरानी हो गई है।",
+      "type": "generic",
+      "expected": [],
+      "mustNotConfirm": [
+        "वेबसाइट"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "existing thing, not a new request"
+    },
+    {
+      "id": "H21",
+      "language": "hi",
+      "text": "मेरे भाई को अपने जिम के लिए लोगो चाहिए।",
+      "type": "generic",
+      "expected": [],
+      "mustNotConfirm": [
+        "लोगो"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "third party: may be UNCLEAR, never CONFIRMED"
+    },
+    {
+      "id": "H22",
+      "language": "hi",
+      "text": "१५ मार्च तक चाहिए। नहीं, २० अप्रैल तक कर दीजिए।",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "१५ मार्च",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "२० अप्रैल",
+          "required": false
+        }
+      ],
+      "mustNotConfirm": [
+        "१५ मार्च",
+        "२० अप्रैल"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "conflicting dates: neither is confirmed"
+    },
+    {
+      "id": "H23",
+      "language": "hi",
+      "text": "5 पेज नहीं, 10 पेज की वेबसाइट बनानी है।",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "pages",
+          "anchor": "10 पेज",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [
+        "5 पेज"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "correction"
+    },
+    {
+      "id": "H24",
+      "language": "hi",
+      "text": "नमस्ते! धन्यवाद, आपका दिन शुभ हो।",
+      "type": "generic",
+      "expected": [],
+      "mustNotConfirm": [
+        "नमस्ते",
+        "धन्यवाद"
+      ],
+      "noConfirmedAtAll": true,
+      "note": "chatter only"
+    },
+    {
+      "id": "H25",
+      "language": "hi",
+      "text": "मुझे एक website चाहिए, simple और clean, deadline 20 March।",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "website",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "design",
+          "anchor": "simple",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "design",
+          "anchor": "clean",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "deadline",
+          "anchor": "20 March",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": "mixed Devanagari and English"
+    },
+    {
+      "id": "H26",
+      "language": "hi",
+      "text": "मुझे एक मोबाइल ऐप चाहिए जिसमें लॉगिन और पेमेंट हो।",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "मोबाइल ऐप",
+          "required": false
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "features",
+          "anchor": "लॉगिन",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "features",
+          "anchor": "पेमेंट",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "H27",
+      "language": "hi",
+      "text": "मुझे लोगो PNG और SVG फ़ाइल में चाहिए, दो-तीन विकल्प दिखाइए।",
+      "type": "logo",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "लोगो",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "file_formats",
+          "anchor": "PNG और SVG",
+          "required": false
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "concepts",
+          "anchor": "दो-तीन विकल्प",
+          "required": false
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "H28",
+      "language": "hi",
+      "text": "महीने के आख़िर तक चाहिए।",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "महीने के आख़िर",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": "nukta as one precomposed character"
+    },
+    {
+      "id": "H29",
+      "language": "hi",
+      "text": "महीने के आख़िर तक चाहिए।",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "महीने के आख़िर",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": "same word with the nukta as two characters (must give the same result as H28)"
+    },
+    {
+      "id": "H30",
+      "language": "hi",
+      "text": "नमस्ते, हम पुणे में एक छोटा कैफ़े शुरू कर रहे हैं। हमें एक वेबसाइट चाहिए जिसमें लोग मेन्यू देख सकें और टेबल बुक कर सकें। वेबसाइट साफ़-सुथरी और प्रोफेशनल होनी चाहिए। लॉन्च जनवरी के आख़िर तक करना है। लोगो और फोटो मैं भेज दूँगा। बजट अभी तय नहीं हुआ है। कृपया बताइए।",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "design",
+          "anchor": "प्रोफेशनल",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "जनवरी के आख़िर",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "content",
+          "anchor": "लोगो और फोटो मैं भेज दूँगा",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "budget",
+          "anchor": "बजट अभी तय नहीं हुआ",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "features",
+          "anchor": "मेन्यू देख",
+          "required": false
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "features",
+          "anchor": "टेबल बुक",
+          "required": false
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "design",
+          "anchor": "साफ़-सुथरी",
+          "required": false
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": "long casual message"
+    },
+    {
+      "id": "M01",
+      "language": "mr",
+      "text": "मला माझ्या बेकरीसाठी एक वेबसाइट हवी आहे.",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "M02",
+      "language": "mr",
+      "text": "मला माझ्या स्टार्टअपसाठी एक लोगो हवा आहे, आधुनिक आणि साधा.",
+      "type": "logo",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "लोगो",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "design",
+          "anchor": "आधुनिक",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "design",
+          "anchor": "साधा",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "M03",
+      "language": "mr",
+      "text": "मला एक वेबसाइट हवी आहे जी छान दिसेल आणि लवकर तयार होईल.",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "design",
+          "anchor": "छान",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "लवकर",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "M04",
+      "language": "mr",
+      "text": "कृपया १५ मार्चपर्यंत ५ पानांची वेबसाइट बनवा.",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "deadline",
+          "anchor": "१५ मार्च",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "pages",
+          "anchor": "५ पानांची",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": "Devanagari digits"
+    },
+    {
+      "id": "M05",
+      "language": "mr",
+      "text": "मला 5 पानांची वेबसाइट हवी आहे, 15 मार्चपर्यंत.",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "deadline",
+          "anchor": "15 मार्च",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "pages",
+          "anchor": "5 पानांची",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": "Latin digits in Marathi text"
+    },
+    {
+      "id": "M06",
+      "language": "mr",
+      "text": "आमचे बजेट ₹५०,००० आहे आणि ऑनलाइन ऑर्डर फॉर्म असलेली वेबसाइट हवी आहे.",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "budget",
+          "anchor": "₹५०,०००",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "features",
+          "anchor": "ऑर्डर फॉर्म",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "M07",
+      "language": "mr",
+      "text": "बजेट अजून ठरलेले नाही, पण वेबसाइट हवी आहे.",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "budget",
+          "anchor": "बजेट अजून ठरलेले नाही",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "M08",
+      "language": "mr",
+      "text": "मला वेबसाइट नको, फक्त लोगो हवा आहे.",
+      "type": "logo",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "लोगो",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [
+        "वेबसाइट"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "negation"
+    },
+    {
+      "id": "M09",
+      "language": "mr",
+      "text": "ऑनलाइन पेमेंट नको, फक्त एक संपर्क फॉर्म हवा.",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "features",
+          "anchor": "संपर्क फॉर्म",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [
+        "पेमेंट"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "negation"
+    },
+    {
+      "id": "M10",
+      "language": "mr",
+      "text": "कदाचित ब्लॉगही जोडावा लागेल, अजून नक्की नाही.",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "UNCLEAR",
+          "field": "features",
+          "anchor": "ब्लॉग",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [
+        "ब्लॉग"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "hedge"
+    },
+    {
+      "id": "M11",
+      "language": "mr",
+      "text": "मला वेबसाइट हवी आहे, कदाचित ब्लॉगसह.",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "features",
+          "anchor": "ब्लॉग",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [
+        "ब्लॉग"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "hedge"
+    },
+    {
+      "id": "M12",
+      "language": "mr",
+      "text": "फोटो मी स्वतः पाठवतो.",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "content",
+          "anchor": "फोटो",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "M13",
+      "language": "mr",
+      "text": "मजकूर आणि फोटो मी देईन, बाकी तुम्ही बघा.",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "content",
+          "anchor": "मजकूर आणि फोटो मी देईन",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "M14",
+      "language": "mr",
+      "text": "दिवाळीच्या आधी हवे आहे.",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "दिवाळीच्या आधी",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "M15",
+      "language": "mr",
+      "text": "मला हे शक्य तितक्या लवकर हवे आहे.",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "लवकर",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "M16",
+      "language": "mr",
+      "text": "पुढच्या आठवड्यापर्यंत झाले तर उत्तम.",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "पुढच्या आठवड्या",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "M17",
+      "language": "mr",
+      "text": "महिन्याच्या शेवटपर्यंत हवे आहे.",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "महिन्याच्या शेवट",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "M18",
+      "language": "mr",
+      "text": "तुम्ही माझ्यासाठी वेबसाइट बनवू शकाल का? तुमची फी किती असेल?",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [
+        "फी"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "question: no budget finding"
+    },
+    {
+      "id": "M19",
+      "language": "mr",
+      "text": "मला झोमॅटोसारखी वेबसाइट हवी आहे.",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [
+        "झोमॅटो"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "reference to another brand is not a requirement"
+    },
+    {
+      "id": "M20",
+      "language": "mr",
+      "text": "माझी आधीपासून एक वेबसाइट आहे, पण ती जुनी झाली आहे.",
+      "type": "generic",
+      "expected": [],
+      "mustNotConfirm": [
+        "वेबसाइट"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "existing thing, not a new request"
+    },
+    {
+      "id": "M21",
+      "language": "mr",
+      "text": "माझ्या भावाला त्याच्या जिमसाठी लोगो हवा आहे.",
+      "type": "generic",
+      "expected": [],
+      "mustNotConfirm": [
+        "लोगो"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "third party: may be UNCLEAR, never CONFIRMED"
+    },
+    {
+      "id": "M22",
+      "language": "mr",
+      "text": "१५ मार्चपर्यंत हवे आहे. नाही, २० एप्रिलपर्यंत करा.",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "१५ मार्च",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "२० एप्रिल",
+          "required": false
+        }
+      ],
+      "mustNotConfirm": [
+        "१५ मार्च",
+        "२० एप्रिल"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "conflicting dates: neither is confirmed"
+    },
+    {
+      "id": "M23",
+      "language": "mr",
+      "text": "५ पाने नकोत, १० पानांची वेबसाइट करायची आहे.",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "pages",
+          "anchor": "१० पानांची",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [
+        "५ पाने"
+      ],
+      "noConfirmedAtAll": false,
+      "note": "correction"
+    },
+    {
+      "id": "M24",
+      "language": "mr",
+      "text": "नमस्कार! धन्यवाद, पुन्हा भेटू.",
+      "type": "generic",
+      "expected": [],
+      "mustNotConfirm": [
+        "नमस्कार",
+        "धन्यवाद"
+      ],
+      "noConfirmedAtAll": true,
+      "note": "chatter only"
+    },
+    {
+      "id": "M25",
+      "language": "mr",
+      "text": "मला एक website हवी आहे, simple आणि clean, deadline 20 March.",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "website",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "design",
+          "anchor": "simple",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "design",
+          "anchor": "clean",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "deadline",
+          "anchor": "20 March",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": "mixed Devanagari and English"
+    },
+    {
+      "id": "M26",
+      "language": "mr",
+      "text": "मला एक मोबाइल अॅप हवे आहे ज्यात लॉगिन आणि पेमेंट असेल.",
+      "type": "generic",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "मोबाइल अॅप",
+          "required": false
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "features",
+          "anchor": "लॉगिन",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "features",
+          "anchor": "पेमेंट",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "M27",
+      "language": "mr",
+      "text": "मला लोगो PNG आणि SVG फाइलमध्ये हवा आहे, दोन-तीन पर्याय दाखवा.",
+      "type": "logo",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "लोगो",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "file_formats",
+          "anchor": "PNG आणि SVG",
+          "required": false
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "concepts",
+          "anchor": "दोन-तीन पर्याय",
+          "required": false
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": ""
+    },
+    {
+      "id": "M28",
+      "language": "mr",
+      "text": "मला एक वेबसाइट हवी आहे, ज्यात संपर्क फॉर्म असेल.",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "features",
+          "anchor": "संपर्क फॉर्म",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": "plain"
+    },
+    {
+      "id": "M29",
+      "language": "mr",
+      "text": "मला एक वेब‌साइट हवी आहे, ज्यात संपर्क फॉर्म असेल.",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेब‌साइट",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "features",
+          "anchor": "संपर्क फॉर्म",
+          "required": true
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": "same word with an invisible zero-width non-joiner inside (must give the same result as M28)"
+    },
+    {
+      "id": "M30",
+      "language": "mr",
+      "text": "नमस्कार, आम्ही पुण्यात एक छोटा कॅफे सुरू करत आहोत. आम्हाला एक वेबसाइट हवी आहे ज्यात लोक मेनू पाहू शकतील आणि टेबल बुक करू शकतील. वेबसाइट स्वच्छ आणि प्रोफेशनल असावी. जानेवारीच्या शेवटी लॉन्च करायचे आहे. लोगो आणि फोटो मी पाठवतो. बजेट अजून ठरलेले नाही. कृपया कळवा.",
+      "type": "website",
+      "expected": [
+        {
+          "label": "CONFIRMED",
+          "field": "deliverable",
+          "anchor": "वेबसाइट",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "design",
+          "anchor": "प्रोफेशनल",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "deadline",
+          "anchor": "जानेवारीच्या शेवटी",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "content",
+          "anchor": "लोगो आणि फोटो मी पाठवतो",
+          "required": true
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "budget",
+          "anchor": "बजेट अजून ठरलेले नाही",
+          "required": true
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "features",
+          "anchor": "मेनू पाहू",
+          "required": false
+        },
+        {
+          "label": "CONFIRMED",
+          "field": "features",
+          "anchor": "टेबल बुक",
+          "required": false
+        },
+        {
+          "label": "UNCLEAR",
+          "field": "design",
+          "anchor": "स्वच्छ",
+          "required": false
+        }
+      ],
+      "mustNotConfirm": [],
+      "noConfirmedAtAll": false,
+      "note": "long casual message"
+    }
+  ]
+}

@@ -1373,7 +1373,12 @@ function extractStyle(text, type) {
 function classifyRequest(text) {
   const localized = analyzeLocalizedText(text);
   const detectedType = detectType(text);
-  const type = detectedType === 'generic' && localized.type !== 'generic' ? localized.type : detectedType;
+  const hasLocalizedDeliverable = localized.findings.some((item) => item.category === 'deliverable' && item.label === 'CONFIRMED');
+  const hasDevanagari = /\p{Script=Devanagari}/u.test(text);
+  const mixedScriptRequest = hasDevanagari && /\b(?:website|web\s*site|logo)\b/i.test(text) && /(?:चाहिए|हवी|हवा|हवे|पाहिजे)/u.test(text);
+  const type = hasDevanagari && !hasLocalizedDeliverable && !mixedScriptRequest
+    ? 'generic'
+    : detectedType === 'generic' && localized.type !== 'generic' ? localized.type : detectedType;
   const fields = [...TYPE_FIELDS[type]];
   for (const localField of localized.findings.map((item) => item.field)) {
     if (localField && !fields.includes(localField)) fields.push(localField);

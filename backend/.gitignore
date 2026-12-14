@@ -8,6 +8,7 @@ tests/data/
 !tests/data/
 tests/data/*
 !tests/data/*.tsv
+!tests/data/*.json
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal

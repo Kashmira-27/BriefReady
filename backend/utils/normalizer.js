@@ -38,8 +38,11 @@ function normalizeWithMap(input) {
       continue;
     }
 
-    const folded = segment.normalize('NFC').toLocaleLowerCase('en-US');
+    // Treat common orthographic variants and invisible join controls as equal
+    // for matching while retaining the full original grapheme span in maps.
+    const folded = segment.normalize('NFD').replace(/\u093c/gu, '').normalize('NFC').toLocaleLowerCase('en-US');
     for (const unit of folded) {
+      if (/\p{Cf}/u.test(unit)) continue;
       const ch = unit === '\u2019' || unit === '\u2018' ? "'" : unit;
       normalized += ch;
       for (let i = 0; i < ch.length; i += 1) {

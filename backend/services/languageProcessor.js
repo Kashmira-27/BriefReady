@@ -7,8 +7,8 @@ const romanMarathi = require('../data/romanMarathi.json');
 const scripts = { hi: hindi, mr: marathi, hinglish, romanMarathi };
 const devanagari = /\p{Script=Devanagari}/u;
 const latin = /\p{Script=Latin}/u;
-const marathiSpecific = /(?:मला|हवी|हवे|पाहिजे|बनवायची|आणि|कृपया|नाही|नको|उद्या|लवकर|माहित नाही|छान|डिझाइन|डिझाइन्स|कदाचित|ठरलेले|जानेवारी|निळ्या|पांढऱ्या|एकूण|पाच|क्लायंट|मागितले|डिलिव्हरी|गरजेनुसार|नंतर)/u;
-const hindiSpecific = /(?:मुझे|चाहिए|बनाना है|बनानी है|और|कृपया|नहीं|मत|जल्दी|अगले सप्ताह|अगले महीने)/u;
+const marathiSpecific = /(?:मला|माझे|माझी|आमचे|आम्ही|हवी|हवे|हवा|पाहिजे|बनवायची|साठी|आणि|नाही|नको|उद्या|लवकर|माहित नाही|छान|डिझाइन|डिझाइन्स|कदाचित|ठरलेले|निळ्या|पांढऱ्या|एकूण|क्लायंट|मागितले|डिलिव्हरी|गरजेनुसार|नंतर|पाठवतो|देईन|देतो|शकाल|पानांची|जुनी|भावाला|पुन्हा|भेटू|पुढच्या|महिन्याच्या|शेवट|झाले|उत्तम)/u;
+const hindiSpecific = /(?:मुझे|मेरा|मेरी|हमारा|हमें|चाहिए|बनाना है|बनानी है|और|नहीं|मत|जल्दी|अगले सप्ताह|अगले महीने|फोटो|दूँगा|देंगे|सकते हैं|फीस|पेज|पुरानी|भाई|शुभ)/u;
 const romanMarathiMarker = /\b(?:mala|havi|have|pahije|banvaychi|sathi|krupaya|aani|aahe|udya|nako|kadachit|paryant|hoil)\b/i;
 const hinglishMarker = /\b(?:mujhe|chahiye|banana hai|banani hai|ke liye|jaldi|fatafat|turant|shayad|rupaye|honge|nahi|hua|abhi)\b/i;
 
@@ -17,7 +17,9 @@ function detectLanguage(text) {
   const latinCount = [...text].filter((ch) => latin.test(ch)).length;
   if (devanagariCount) {
     const primary = marathiSpecific.test(text) ? 'mr' : hindiSpecific.test(text) ? 'hi' : 'hi';
-    return latinCount ? 'mixed' : primary;
+    // Devanagari is the primary language when a sentence contains English
+    // product terms. Reserve mixed for Roman-only Hindi/Marathi code-switching.
+    return primary;
   }
   if (romanMarathiMarker.test(text) && hinglishMarker.test(text)) return 'mixed';
   if (romanMarathiMarker.test(text)) return 'mixed';
@@ -27,7 +29,7 @@ function detectLanguage(text) {
 
 function includesPhrase(haystack, phrase) {
   // Segmenter provides Unicode-aware token boundaries; phrases remain exact NFC text.
-  const normalizedPhrase = phrase.normalize('NFC').toLocaleLowerCase('en-US');
+  const normalizedPhrase = phrase.normalize('NFD').replace(/\u093c/gu, '').normalize('NFC').toLocaleLowerCase('en-US').replace(/\p{Cf}/gu, '');
   const offset = haystack.normalized.indexOf(normalizedPhrase);
   if (offset < 0) return null;
   const endOffset = offset + normalizedPhrase.length;
@@ -55,11 +57,19 @@ function vocabularyFor(text) {
 }
 
 function hasNegation(text, start, terms) {
-  const prefix = text.slice(Math.max(0, start - 24), start).toLocaleLowerCase('en-US');
+  let prefix = text.slice(Math.max(0, start - 50), start).toLocaleLowerCase('en-US');
+  const reset = Math.max(prefix.lastIndexOf(','), prefix.lastIndexOf('،'), prefix.lastIndexOf('फक्त'), prefix.lastIndexOf('सिर्फ'), prefix.lastIndexOf('पर'), prefix.lastIndexOf('पण'));
+  if (reset >= 0) prefix = prefix.slice(reset + 1);
+  if (/फक्त/u.test(prefix)) return false;
   return terms.some((term) => {
     const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     return new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?:$|[^\\p{L}\\p{N}])`, 'u').test(prefix);
   });
+}
+
+function hasNegationAfter(text, end, terms) {
+  const suffix = text.slice(end, Math.min(text.length, end + 20)).normalize('NFC');
+  return terms.some((term) => suffix.trimStart().startsWith(term.normalize('NFC')));
 }
 
 function analyzeLocalizedText(text) {
@@ -86,13 +96,17 @@ function analyzeLocalizedText(text) {
     }).filter(Boolean).sort((a, b) => a.index - b.index);
     if (!intents.length || intents[0].index >= intentLimit) continue;
     const intentEnd = intents[0].end;
-    const negated = hasNegation(text, match.start, data.negation || []) ||
-      (data.negation || []).some((term) => normalizedContext.includes(term.normalize('NFC').toLocaleLowerCase('en-US')));
-    const hedged = (data.hedging || []).some((term) => normalizedContext.includes(term.normalize('NFC').toLocaleLowerCase('en-US')));
-    const quoteEnd = Math.max(match.end, Math.min(to, intentEnd));
+    const negated = hasNegation(text, match.start, data.negation || []) || hasNegationAfter(text, match.end, data.negation || []);
+    const beforeTerm = text.slice(Math.max(0, match.start - 18), match.start).normalize('NFC').toLocaleLowerCase('en-US');
+    const hedged = (data.hedging || []).some((term) => beforeTerm.includes(term.normalize('NFC').toLocaleLowerCase('en-US')));
+    const thirdParty = /(?:मेरे भाई|माझ्या भावाला|भावाला|बहिणीला|मित्राला)[^।.!?]*$/u.test(text.slice(0, match.start));
+    const negatorAfter = (data.negation || []).map((term) => text.indexOf(term, match.end)).filter((index) => index >= match.end && index < intentEnd).sort((a, b) => a - b)[0];
+    const quoteEnd = negated
+      ? Math.min(to, negatorAfter === undefined ? match.end : negatorAfter + (data.negation.find((term) => text.startsWith(term, negatorAfter) && term.length > 1)?.length || 1))
+      : Math.max(match.end, Math.min(to, intentEnd));
     const quote = text.slice(match.start, quoteEnd).trim();
     findings.push({
-      label: negated ? 'EXCLUDED' : hedged ? 'UNCLEAR' : 'CONFIRMED', text: term, quote,
+      label: negated ? 'EXCLUDED' : hedged || thirdParty ? 'UNCLEAR' : 'CONFIRMED', text: term, quote,
       start: match.start, end: match.start + quote.length,
       category: 'deliverable', subType: null, field: 'deliverable', source: 'rules', verified: false,
     });
@@ -102,9 +116,12 @@ function analyzeLocalizedText(text) {
     const match = includesPhrase(source, entry.phrase);
     if (!match) continue;
     if (findings.some((item) => item.category === 'deliverable' && item.start === match.start)) continue;
-    const negated = hasNegation(text, match.start, data.negation || []);
+    const negated = hasNegation(text, match.start, data.negation || []) || hasNegationAfter(text, match.end, data.negation || []);
+    const beforeTerm = text.slice(Math.max(0, match.start - 18), match.start).normalize('NFC');
+    const hedged = (data.hedging || []).some((term) => beforeTerm.includes(term.normalize('NFC')));
+    const thirdParty = /(?:मेरे भाई|माझ्या भावाला|भावाला|बहिणीला|मित्राला)[^।.!?]*$/u.test(text.slice(0, match.start));
     findings.push({
-      label: negated ? 'EXCLUDED' : entry.label,
+      label: negated ? 'EXCLUDED' : thirdParty ? 'UNCLEAR' : hedged && entry.label === 'CONFIRMED' ? 'UNCLEAR' : entry.label,
       text: entry.text,
       quote: match.quote,
       start: match.start,
@@ -154,14 +171,16 @@ function analyzeLocalizedText(text) {
       while ((match = regex.exec(asciiDigits)) !== null) {
         const start = match.index;
         const end = start + match[0].length;
-        addLocalizedFinding(findings, text, start, end, { field, category, subType, label: hedge && hedgedNear(start, end) ? 'UNCLEAR' : label });
+        const after = text.slice(end, Math.min(text.length, end + 20)).trimStart().normalize('NFC');
+        const negated = (data.negation || []).some((term) => after.startsWith(term.normalize('NFC')));
+        addLocalizedFinding(findings, text, start, end, { field, category, subType, label: negated ? 'EXCLUDED' : hedge && hedgedNear(start, end) ? 'UNCLEAR' : label });
       }
     };
 
     // Numeric budgets; hedging such as "I think" keeps the amount unclear.
     addMatches(/(?:बजट\s*(?:है|आहे)?\s*)?₹?\s*[0-9][0-9,]*\s*(?:रुपये?|रुपया|रुपयां|रूपये?)/giu, 'budget', 'budget', { hedge: true });
     // Explicit page counts, including number words in Hindi and Marathi.
-    addMatches(new RegExp(`(?:कुल|एकूण)?\\s*${numberPattern}\\s*(?:पेज|पृष्ठ|pages?)`, 'giu'), 'pages', 'pages');
+    addMatches(new RegExp(`(?:(?:कुल|एकूण)\\s*)?${numberPattern}\\s*(?:पेज|पृष्ठ|पान(?:े|ांची|ांचे|ांची)?|pages?)`, 'giu'), 'pages', 'pages');
     // Numbered social posts and logo concepts are concrete deliverable details.
     addMatches(new RegExp(`${numberPattern}\\s*(?:सोशल\\s*मीडिया\\s*पोस्ट|पोस्ट|लोगो\\s*डिजाइन|लोगो\\s*डिझाइन)`, 'giu'), 'features', 'feature');
     addMatches(new RegExp(`${numberPattern}\\s*(?:लोगो\\s*डिजाइन|लोगो\\s*डिझाइन)`, 'giu'), 'concepts', 'concepts');
@@ -178,6 +197,10 @@ function analyzeLocalizedText(text) {
     for (const weekday of data.weekdays || []) {
       const weekdayRe = new RegExp(`${escaped(weekday)}(?:पर्यंत|\\s*(?:को|पर्यंत))?`, 'giu');
       addMatches(weekdayRe, 'deadline', 'deadline', { subType: 'deadline', hedge: true });
+    }
+    const correctedDates = findings.filter((item) => item.field === 'deadline' && item.label === 'CONFIRMED');
+    if (correctedDates.length > 1 && /(?:नहीं|नाही)\s*[,।]?\s*[०-९0-9]/u.test(text)) {
+      for (const item of correctedDates) item.label = 'UNCLEAR';
     }
 
     const audiencePattern = /(?:कॉलेज\s*के\s*छात्रों\s*के\s*लिए|कॉलेजच्या\s*विद्यार्थ्यांसाठी)/giu;
