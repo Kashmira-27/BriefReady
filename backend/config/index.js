@@ -18,7 +18,7 @@ module.exports = {
   maxRequestTextLength: parsePositiveInt(process.env.MAX_REQUEST_TEXT_LENGTH, 12000),
   aiEnabled: process.env.AI_ENABLED === 'true',
   aiApiKey: process.env.AI_API_KEY || '',
-  aiModel: process.env.OPENAI_MODEL || '',
+  aiModel: process.env.GEMINI_MODEL || process.env.AI_MODEL || 'gemini-2.5-flash',
   aiTimeoutMs: 12000,
   requestTimeoutMs: 15000,
 };

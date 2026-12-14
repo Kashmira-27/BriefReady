@@ -1,0 +1,320 @@
+{
+  "request": {
+    "requestText": "मला माझ्या दुकानासाठी वेबसाइट हवी आहे आणि ऑनलाइन ऑर्डर फॉर्म पाहिजे. डिझाइन आधुनिक ठेवा.",
+    "useAi": false
+  },
+  "response": {
+    "success": true,
+    "originalText": "मला माझ्या दुकानासाठी वेबसाइट हवी आहे आणि ऑनलाइन ऑर्डर फॉर्म पाहिजे. डिझाइन आधुनिक ठेवा.",
+    "language": "mr",
+    "analysis": {
+      "confirmed": [
+        {
+          "label": "CONFIRMED",
+          "text": "वेबसाइट",
+          "quote": "वेबसाइट हवी",
+          "start": 22,
+          "end": 33,
+          "category": "deliverable",
+          "subType": null,
+          "field": "deliverable",
+          "source": "rules",
+          "verified": true
+        },
+        {
+          "label": "CONFIRMED",
+          "text": "ऑर्डर फॉर्म",
+          "quote": "ऑर्डर फॉर्म",
+          "start": 49,
+          "end": 60,
+          "category": "feature",
+          "subType": null,
+          "field": "features",
+          "source": "rules",
+          "verified": true
+        }
+      ],
+      "unclear": [
+        {
+          "label": "UNCLEAR",
+          "text": "आधुनिक",
+          "quote": "आधुनिक",
+          "start": 76,
+          "end": 82,
+          "category": "style",
+          "subType": null,
+          "field": "design",
+          "source": "rules",
+          "verified": true
+        }
+      ],
+      "missing": [
+        {
+          "label": "MISSING",
+          "text": "Number of pages",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "pages",
+          "source": "rules",
+          "verified": false
+        },
+        {
+          "label": "MISSING",
+          "text": "Content",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "content",
+          "source": "rules",
+          "verified": false
+        },
+        {
+          "label": "MISSING",
+          "text": "Deadline",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "deadline",
+          "source": "rules",
+          "verified": false
+        },
+        {
+          "label": "MISSING",
+          "text": "Budget",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "budget",
+          "source": "rules",
+          "verified": false
+        },
+        {
+          "label": "MISSING",
+          "text": "Revision rounds",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "revisions",
+          "source": "rules",
+          "verified": false
+        },
+        {
+          "label": "MISSING",
+          "text": "Definition of done",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "definition_of_done",
+          "source": "rules",
+          "verified": false
+        },
+        {
+          "label": "MISSING",
+          "text": "Domain and hosting",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "domain_hosting",
+          "source": "rules",
+          "verified": false
+        }
+      ],
+      "excluded": []
+    },
+    "verifiedQuotes": [
+      {
+        "label": "CONFIRMED",
+        "text": "वेबसाइट",
+        "quote": "वेबसाइट हवी",
+        "start": 22,
+        "end": 33,
+        "source": "rules"
+      },
+      {
+        "label": "CONFIRMED",
+        "text": "ऑर्डर फॉर्म",
+        "quote": "ऑर्डर फॉर्म",
+        "start": 49,
+        "end": 60,
+        "source": "rules"
+      },
+      {
+        "label": "UNCLEAR",
+        "text": "आधुनिक",
+        "quote": "आधुनिक",
+        "start": 76,
+        "end": 82,
+        "source": "rules"
+      }
+    ],
+    "rejectedQuotes": [],
+    "checklist": [
+      {
+        "key": "deliverable",
+        "label": "Deliverable",
+        "status": "CONFIRMED",
+        "value": "वेबसाइट"
+      },
+      {
+        "key": "pages",
+        "label": "Number of pages",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "features",
+        "label": "Features",
+        "status": "CONFIRMED",
+        "value": "ऑर्डर फॉर्म"
+      },
+      {
+        "key": "content",
+        "label": "Content",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "design",
+        "label": "Design requirements",
+        "status": "UNCLEAR",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "deadline",
+        "label": "Deadline",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "budget",
+        "label": "Budget",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "revisions",
+        "label": "Revision rounds",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "definition_of_done",
+        "label": "Definition of done",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "domain_hosting",
+        "label": "Domain and hosting",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      }
+    ],
+    "brief": {
+      "projectName": "To be confirmed",
+      "projectPurpose": "Create वेबसाइट",
+      "deliverables": [
+        "वेबसाइट"
+      ],
+      "features": [
+        "ऑर्डर फॉर्म"
+      ],
+      "outOfScope": "None stated",
+      "targetAudience": "To be confirmed",
+      "designRequirements": "To be confirmed",
+      "contentResponsibility": "To be confirmed",
+      "deadline": "To be confirmed",
+      "budget": "To be confirmed",
+      "numberOfPages": "To be confirmed",
+      "revisionRounds": "To be confirmed",
+      "definitionOfDone": "To be confirmed"
+    },
+    "questions": [
+      {
+        "question": "What is the exact deadline date for वेबसाइट?",
+        "field": "deadline",
+        "priority": 2
+      },
+      {
+        "question": "What is your budget range for वेबसाइट?",
+        "field": "budget",
+        "priority": 3
+      },
+      {
+        "question": "Which pages do you want on वेबसाइट (for example Home, About, Services, Contact)?",
+        "field": "pages",
+        "priority": 4
+      },
+      {
+        "question": "What does \"आधुनिक\" mean visually for वेबसाइट, and can you share two or three websites whose look you like?",
+        "field": "design",
+        "priority": 6
+      },
+      {
+        "question": "Who will write the text and provide the photos or product details for वेबसाइट?",
+        "field": "content",
+        "priority": 7
+      },
+      {
+        "question": "How many rounds of revisions should be included for वेबसाइट?",
+        "field": "revisions",
+        "priority": 9
+      },
+      {
+        "question": "How will we agree that वेबसाइट is complete and ready for handover?",
+        "field": "definition_of_done",
+        "priority": 10
+      }
+    ],
+    "vagueWords": [
+      {
+        "word": "आधुनिक",
+        "quote": "आधुनिक",
+        "start": 76,
+        "end": 82,
+        "suggestions": [
+          "Specify a visual style or reference"
+        ]
+      }
+    ],
+    "trustPanel": {
+      "totalExtractedFindings": 3,
+      "verifiedQuotes": 3,
+      "excludedItems": 0,
+      "rejectedQuotes": 0,
+      "missingFields": 7,
+      "unclearFields": 1,
+      "confirmedFields": 2,
+      "fieldsRequiringConfirmation": 8
+    },
+    "unmappedFindings": [],
+    "readiness": {
+      "completeFields": 2,
+      "totalFields": 10,
+      "remainingFields": 8,
+      "percentage": 20,
+      "status": "NEEDS_CLARIFICATION"
+    },
+    "ai": {
+      "used": false,
+      "status": "off",
+      "suggestions": [],
+      "setAside": 0
+    }
+  }
+}

@@ -1,0 +1,334 @@
+{
+  "request": {
+    "requestText": "I need a website for my bakery.",
+    "answers": [
+      {
+        "field": "budget",
+        "type": "amount",
+        "value": 25000
+      },
+      {
+        "field": "design",
+        "type": "option",
+        "value": "Corporate"
+      },
+      {
+        "field": "deadline",
+        "type": "date",
+        "value": "2027-03-15"
+      },
+      {
+        "field": "revisions",
+        "type": "unsure",
+        "value": "Not decided yet"
+      }
+    ]
+  },
+  "response": {
+    "success": true,
+    "originalText": "I need a website for my bakery.",
+    "language": "en",
+    "analysis": {
+      "confirmed": [
+        {
+          "label": "CONFIRMED",
+          "text": "website for my bakery",
+          "quote": "website for my bakery",
+          "start": 9,
+          "end": 30,
+          "category": "deliverable",
+          "subType": null,
+          "field": "deliverable",
+          "source": "rules",
+          "verified": true
+        },
+        {
+          "label": "CONFIRMED",
+          "text": "₹25,000",
+          "quote": "25000",
+          "start": null,
+          "end": null,
+          "category": "budget",
+          "subType": null,
+          "field": "budget",
+          "source": "client",
+          "verified": true
+        },
+        {
+          "label": "CONFIRMED",
+          "text": "corporate",
+          "quote": "corporate",
+          "start": null,
+          "end": null,
+          "category": "design",
+          "subType": null,
+          "field": "design",
+          "source": "client",
+          "verified": true
+        },
+        {
+          "label": "CONFIRMED",
+          "text": "2027-03-15",
+          "quote": "2027-03-15",
+          "start": null,
+          "end": null,
+          "category": "deadline",
+          "subType": "deadline",
+          "field": "deadline",
+          "source": "client",
+          "verified": true
+        }
+      ],
+      "unclear": [
+        {
+          "label": "UNCLEAR",
+          "text": "To be confirmed",
+          "quote": "Not decided yet",
+          "start": null,
+          "end": null,
+          "category": "revisions",
+          "subType": null,
+          "field": "revisions",
+          "source": "client",
+          "verified": true
+        }
+      ],
+      "missing": [
+        {
+          "label": "MISSING",
+          "text": "Number of pages",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "pages",
+          "source": "rules",
+          "verified": false
+        },
+        {
+          "label": "MISSING",
+          "text": "Features",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "features",
+          "source": "rules",
+          "verified": false
+        },
+        {
+          "label": "MISSING",
+          "text": "Content",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "content",
+          "source": "rules",
+          "verified": false
+        },
+        {
+          "label": "MISSING",
+          "text": "Definition of done",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "definition_of_done",
+          "source": "rules",
+          "verified": false
+        },
+        {
+          "label": "MISSING",
+          "text": "Domain and hosting",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "domain_hosting",
+          "source": "rules",
+          "verified": false
+        }
+      ],
+      "excluded": []
+    },
+    "verifiedQuotes": [
+      {
+        "label": "CONFIRMED",
+        "text": "website for my bakery",
+        "quote": "website for my bakery",
+        "start": 9,
+        "end": 30,
+        "source": "rules"
+      },
+      {
+        "label": "CONFIRMED",
+        "text": "₹25,000",
+        "quote": "25000",
+        "start": null,
+        "end": null,
+        "source": "client"
+      },
+      {
+        "label": "CONFIRMED",
+        "text": "corporate",
+        "quote": "corporate",
+        "start": null,
+        "end": null,
+        "source": "client"
+      },
+      {
+        "label": "CONFIRMED",
+        "text": "2027-03-15",
+        "quote": "2027-03-15",
+        "start": null,
+        "end": null,
+        "source": "client"
+      },
+      {
+        "label": "UNCLEAR",
+        "text": "To be confirmed",
+        "quote": "Not decided yet",
+        "start": null,
+        "end": null,
+        "source": "client"
+      }
+    ],
+    "rejectedQuotes": [],
+    "checklist": [
+      {
+        "key": "deliverable",
+        "label": "Deliverable",
+        "status": "CONFIRMED",
+        "value": "website for my bakery"
+      },
+      {
+        "key": "pages",
+        "label": "Number of pages",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "features",
+        "label": "Features",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "content",
+        "label": "Content",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "design",
+        "label": "Design requirements",
+        "status": "CONFIRMED",
+        "value": "corporate"
+      },
+      {
+        "key": "deadline",
+        "label": "Deadline",
+        "status": "CONFIRMED",
+        "value": "2027-03-15"
+      },
+      {
+        "key": "budget",
+        "label": "Budget",
+        "status": "CONFIRMED",
+        "value": "₹25,000"
+      },
+      {
+        "key": "revisions",
+        "label": "Revision rounds",
+        "status": "UNCLEAR",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "definition_of_done",
+        "label": "Definition of done",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "domain_hosting",
+        "label": "Domain and hosting",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      }
+    ],
+    "brief": {
+      "projectName": "To be confirmed",
+      "projectPurpose": "Create website for my bakery",
+      "deliverables": [
+        "website for my bakery"
+      ],
+      "features": "To be confirmed",
+      "outOfScope": "None stated",
+      "targetAudience": "To be confirmed",
+      "designRequirements": "corporate",
+      "contentResponsibility": "To be confirmed",
+      "deadline": "2027-03-15",
+      "budget": "₹25,000",
+      "numberOfPages": "To be confirmed",
+      "revisionRounds": "To be confirmed",
+      "definitionOfDone": "To be confirmed"
+    },
+    "questions": [
+      {
+        "question": "Which pages do you want on the website for your bakery (for example Home, About, Services, Contact)?",
+        "field": "pages",
+        "priority": 4
+      },
+      {
+        "question": "What functions should the website for your bakery support?",
+        "field": "features",
+        "priority": 5
+      },
+      {
+        "question": "Who will write the text and provide the photos or product details for the website for your bakery?",
+        "field": "content",
+        "priority": 7
+      },
+      {
+        "question": "Do you already have a domain name and hosting for the website for your bakery?",
+        "field": "domain_hosting",
+        "priority": 8
+      },
+      {
+        "question": "How many rounds of revisions should be included for the website for your bakery?",
+        "field": "revisions",
+        "priority": 9
+      },
+      {
+        "question": "How will we agree that the website for your bakery is complete and ready for handover?",
+        "field": "definition_of_done",
+        "priority": 10
+      }
+    ],
+    "vagueWords": [],
+    "trustPanel": {
+      "totalExtractedFindings": 5,
+      "verifiedQuotes": 5,
+      "excludedItems": 0,
+      "rejectedQuotes": 0,
+      "missingFields": 5,
+      "unclearFields": 1,
+      "confirmedFields": 4,
+      "fieldsRequiringConfirmation": 6
+    },
+    "unmappedFindings": [],
+    "readiness": {
+      "completeFields": 4,
+      "totalFields": 10,
+      "remainingFields": 6,
+      "percentage": 40,
+      "status": "NEEDS_CLARIFICATION"
+    }
+  }
+}

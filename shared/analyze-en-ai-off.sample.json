@@ -1,0 +1,345 @@
+{
+  "request": {
+    "requestText": "I need a bakery website with an online order form. Make it modern and deliver it ASAP.",
+    "useAi": false
+  },
+  "response": {
+    "success": true,
+    "originalText": "I need a bakery website with an online order form. Make it modern and deliver it ASAP.",
+    "language": "en",
+    "analysis": {
+      "confirmed": [
+        {
+          "label": "CONFIRMED",
+          "text": "bakery website",
+          "quote": "bakery website",
+          "start": 9,
+          "end": 23,
+          "category": "deliverable",
+          "subType": null,
+          "field": "deliverable",
+          "source": "rules",
+          "verified": true
+        },
+        {
+          "label": "CONFIRMED",
+          "text": "online order form",
+          "quote": "online order form",
+          "start": 32,
+          "end": 49,
+          "category": "feature",
+          "subType": "order_form",
+          "field": "features",
+          "source": "rules",
+          "verified": true
+        }
+      ],
+      "unclear": [
+        {
+          "label": "UNCLEAR",
+          "text": "Deadline needs an exact date: ASAP",
+          "quote": "ASAP",
+          "start": 81,
+          "end": 85,
+          "category": "vague_deadline",
+          "subType": "deadline",
+          "field": "deadline",
+          "source": "rules",
+          "verified": true
+        },
+        {
+          "label": "UNCLEAR",
+          "text": "modern",
+          "quote": "modern",
+          "start": 59,
+          "end": 65,
+          "category": "vague",
+          "subType": null,
+          "field": "design",
+          "source": "rules",
+          "verified": true
+        }
+      ],
+      "missing": [
+        {
+          "label": "MISSING",
+          "text": "Number of pages",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "pages",
+          "source": "rules",
+          "verified": false
+        },
+        {
+          "label": "MISSING",
+          "text": "Content",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "content",
+          "source": "rules",
+          "verified": false
+        },
+        {
+          "label": "MISSING",
+          "text": "Budget",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "budget",
+          "source": "rules",
+          "verified": false
+        },
+        {
+          "label": "MISSING",
+          "text": "Revision rounds",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "revisions",
+          "source": "rules",
+          "verified": false
+        },
+        {
+          "label": "MISSING",
+          "text": "Definition of done",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "definition_of_done",
+          "source": "rules",
+          "verified": false
+        },
+        {
+          "label": "MISSING",
+          "text": "Domain and hosting",
+          "quote": null,
+          "start": null,
+          "end": null,
+          "category": "missing",
+          "subType": null,
+          "field": "domain_hosting",
+          "source": "rules",
+          "verified": false
+        }
+      ],
+      "excluded": []
+    },
+    "verifiedQuotes": [
+      {
+        "label": "CONFIRMED",
+        "text": "bakery website",
+        "quote": "bakery website",
+        "start": 9,
+        "end": 23,
+        "source": "rules"
+      },
+      {
+        "label": "CONFIRMED",
+        "text": "online order form",
+        "quote": "online order form",
+        "start": 32,
+        "end": 49,
+        "source": "rules"
+      },
+      {
+        "label": "UNCLEAR",
+        "text": "Deadline needs an exact date: ASAP",
+        "quote": "ASAP",
+        "start": 81,
+        "end": 85,
+        "source": "rules"
+      },
+      {
+        "label": "UNCLEAR",
+        "text": "modern",
+        "quote": "modern",
+        "start": 59,
+        "end": 65,
+        "source": "rules"
+      }
+    ],
+    "rejectedQuotes": [],
+    "checklist": [
+      {
+        "key": "deliverable",
+        "label": "Deliverable",
+        "status": "CONFIRMED",
+        "value": "bakery website"
+      },
+      {
+        "key": "pages",
+        "label": "Number of pages",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "features",
+        "label": "Features",
+        "status": "CONFIRMED",
+        "value": "online order form"
+      },
+      {
+        "key": "content",
+        "label": "Content",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "design",
+        "label": "Design requirements",
+        "status": "UNCLEAR",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "deadline",
+        "label": "Deadline",
+        "status": "UNCLEAR",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "budget",
+        "label": "Budget",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "revisions",
+        "label": "Revision rounds",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "definition_of_done",
+        "label": "Definition of done",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      },
+      {
+        "key": "domain_hosting",
+        "label": "Domain and hosting",
+        "status": "MISSING",
+        "value": "To be confirmed"
+      }
+    ],
+    "brief": {
+      "projectName": "To be confirmed",
+      "projectPurpose": "Create bakery website",
+      "deliverables": [
+        "bakery website"
+      ],
+      "features": [
+        "online order form"
+      ],
+      "outOfScope": "None stated",
+      "targetAudience": "To be confirmed",
+      "designRequirements": "To be confirmed",
+      "contentResponsibility": "To be confirmed",
+      "deadline": "To be confirmed",
+      "budget": "To be confirmed",
+      "numberOfPages": "To be confirmed",
+      "revisionRounds": "To be confirmed",
+      "definitionOfDone": "To be confirmed"
+    },
+    "questions": [
+      {
+        "question": "You mentioned \"ASAP\" — what is the exact target delivery date for the bakery website?",
+        "field": "deadline",
+        "priority": 2
+      },
+      {
+        "question": "What is your budget range for the bakery website?",
+        "field": "budget",
+        "priority": 3
+      },
+      {
+        "question": "Which pages do you want on the bakery website (for example Home, About, Services, Contact)?",
+        "field": "pages",
+        "priority": 4
+      },
+      {
+        "question": "What should the order form for the bakery website collect, and how will orders be received and paid?",
+        "field": "features",
+        "priority": 5
+      },
+      {
+        "question": "What does \"modern\" mean visually for the bakery website, and can you share two or three websites whose look you like?",
+        "field": "design",
+        "priority": 6
+      },
+      {
+        "question": "Who will write the text and provide the photos or product details for the bakery website?",
+        "field": "content",
+        "priority": 7
+      },
+      {
+        "question": "How many rounds of revisions should be included for the bakery website?",
+        "field": "revisions",
+        "priority": 9
+      },
+      {
+        "question": "How will we agree that the bakery website is complete and ready for handover?",
+        "field": "definition_of_done",
+        "priority": 10
+      }
+    ],
+    "vagueWords": [
+      {
+        "word": "modern",
+        "quote": "modern",
+        "start": 59,
+        "end": 65,
+        "suggestions": [
+          "Minimal",
+          "Corporate",
+          "Bold",
+          "Playful"
+        ]
+      },
+      {
+        "word": "ASAP",
+        "quote": "ASAP",
+        "start": 81,
+        "end": 85,
+        "suggestions": [
+          "Specify an exact delivery date"
+        ]
+      }
+    ],
+    "trustPanel": {
+      "totalExtractedFindings": 4,
+      "verifiedQuotes": 4,
+      "excludedItems": 0,
+      "rejectedQuotes": 0,
+      "missingFields": 6,
+      "unclearFields": 2,
+      "confirmedFields": 2,
+      "fieldsRequiringConfirmation": 8
+    },
+    "unmappedFindings": [],
+    "readiness": {
+      "completeFields": 2,
+      "totalFields": 10,
+      "remainingFields": 8,
+      "percentage": 20,
+      "status": "NEEDS_CLARIFICATION"
+    },
+    "ai": {
+      "used": false,
+      "status": "off",
+      "suggestions": [],
+      "setAside": 0
+    }
+  }
+}

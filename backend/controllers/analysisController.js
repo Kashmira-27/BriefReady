@@ -2,7 +2,7 @@ const { maxRequestTextLength } = require('../config');
 const { analyzeText } = require('../services/textAnalyzer');
 const { mergeAnswers } = require('../services/mergeService');
 const { getAiResult } = require('../services/aiSuggestionService');
-const { getOpenAiSuggestions } = require('../services/aiProvider');
+const { getAiSuggestions } = require('../services/aiProvider');
 
 async function analyzeRequest(req, res) {
   const { requestText, useAi = false } = req.body || {};
@@ -21,10 +21,10 @@ async function analyzeRequest(req, res) {
   try {
     const analyzer = req.app.locals.analyzer || analyzeText;
     const result = analyzer(requestText);
-    const provider = req.app.locals.aiProvider || getOpenAiSuggestions;
+    const provider = req.app.locals.aiProvider || getAiSuggestions;
     const ai = await getAiResult(requestText, useAi, provider);
     result.ai = ai;
-    if (ai.status === 'ok') {
+    if (ai.suggestions.length > 0) {
       result.questions = result.questions.concat(ai.suggestions.map((suggestion, index) => ({
         question: suggestion.question,
         quote: suggestion.quote,

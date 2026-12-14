@@ -6,7 +6,7 @@ const { normalizeWithMap } = require('../utils/normalizer');
 const { getAiResult } = require('../services/aiSuggestionService');
 const { classifyRequest } = require('../services/classificationEngine');
 const config = require('../config');
-const { getOpenAiSuggestions } = require('../services/aiProvider');
+const { getAiSuggestions } = require('../services/aiProvider');
 const { isOriginAllowed } = require('../utils/corsOrigin');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -945,8 +945,57 @@ test('AI provider refuses missing credentials or model without making a network 
   config.aiApiKey = '';
   config.aiModel = '';
   try {
-    await assert.rejects(getOpenAiSuggestions('untrusted request'), (error) => error.code === 'unavailable');
+    await assert.rejects(getAiSuggestions('untrusted request'), (error) => error.code === 'unavailable');
   } finally {
+    config.aiApiKey = previousKey;
+    config.aiModel = previousModel;
+  }
+});
+
+test('Gemini AI provider sends untrusted request JSON and parses candidates', async () => {
+  const previousKey = config.aiApiKey;
+  const previousModel = config.aiModel;
+  const previousFetch = globalThis.fetch;
+  config.aiApiKey = 'test-gemini-key';
+  config.aiModel = 'gemini-2.5-flash';
+  let capturedUrl = '';
+  let capturedInit = null;
+  globalThis.fetch = async (url, init) => {
+    capturedUrl = url;
+    capturedInit = init;
+    return {
+      ok: true,
+      async json() {
+        return {
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify({
+                  suggestions: [{
+                    quote: 'a bakery website',
+                    reason: 'Scope needs details',
+                    question: 'Which menu categories should be displayed?',
+                  }],
+                }),
+              }],
+            },
+          }],
+        };
+      },
+    };
+  };
+  try {
+    const suggestions = await getAiSuggestions('I need a bakery website.');
+    assert.ok(capturedUrl.includes('generativelanguage.googleapis.com'));
+    assert.ok(capturedUrl.includes('gemini-2.5-flash:generateContent'));
+    assert.equal(capturedInit.headers['x-goog-api-key'], 'test-gemini-key');
+    const body = JSON.parse(capturedInit.body);
+    assert.equal(body.generationConfig.responseMimeType, 'application/json');
+    assert.equal(body.contents[0].parts[0].text, JSON.stringify({ requestText: 'I need a bakery website.' }));
+    assert.equal(suggestions.length, 1);
+    assert.equal(suggestions[0].quote, 'a bakery website');
+  } finally {
+    globalThis.fetch = previousFetch;
     config.aiApiKey = previousKey;
     config.aiModel = previousModel;
   }
@@ -979,6 +1028,22 @@ test('POST /api/analyze keeps AI questions separate from checklist and readiness
     assert.ok(result.questions.at(-1).aiGenerated);
     assert.ok(result.checklist.every((item) => item.status !== 'ai'));
     assert.equal(result.readiness.percentage, analyzeText('I need a bakery website.').readiness.percentage);
+
+    app.locals.aiProvider = async () => [
+      { quote: 'a bakery website', reason: 'Clarify scope', question: 'Do you need online payments?' },
+      { quote: 'invented quote', reason: 'Bad quote', question: 'Should this be dropped?' },
+    ];
+    const partialRes = await fetch(`http://127.0.0.1:${server.address().port}/api/analyze`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.43' },
+      body: JSON.stringify({ requestText: 'I need a bakery website.', useAi: true }),
+    });
+    assert.equal(partialRes.status, 200);
+    const partial = await partialRes.json();
+    assert.equal(partial.ai.status, 'invalid');
+    assert.equal(partial.ai.setAside, 1);
+    assert.equal(partial.ai.suggestions.length, 1);
+    assert.equal(partial.questions.at(-1).question, 'Do you need online payments?');
+    assert.equal(partial.questions.at(-1).source, 'ai');
   } finally {
     app.locals.aiEnabled = false;
     delete app.locals.aiProvider;

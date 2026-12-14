@@ -1,5 +1,5 @@
 const config = require('../config');
-const { getOpenAiSuggestions } = require('./aiProvider');
+const { getAiSuggestions } = require('./aiProvider');
 
 const MAX_AI_LENGTH = 4000;
 const MAX_SUGGESTIONS = 6;
@@ -8,10 +8,10 @@ function aiFailure(status) {
   return { used: false, status, suggestions: [], setAside: 0 };
 }
 
-async function getAiResult(originalText, enabled, provider = getOpenAiSuggestions) {
+async function getAiResult(originalText, enabled, provider = getAiSuggestions) {
   if (!enabled) return aiFailure('off');
   if (originalText.length > MAX_AI_LENGTH) return aiFailure('too_long');
-  if (!config.aiEnabled && provider === getOpenAiSuggestions) return aiFailure('unavailable');
+  if (!config.aiEnabled && provider === getAiSuggestions) return aiFailure('unavailable');
   let candidates;
   try {
     candidates = await provider(originalText);
