@@ -5,6 +5,9 @@ const { verifyQuote } = require('../services/quoteVerifier');
 const { normalizeWithMap } = require('../utils/normalizer');
 const { getAiResult } = require('../services/aiSuggestionService');
 const { classifyRequest } = require('../services/classificationEngine');
+const config = require('../config');
+const { getOpenAiSuggestions } = require('../services/aiProvider');
+const { isOriginAllowed } = require('../utils/corsOrigin');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -862,6 +865,24 @@ test('POST /api/merge validates answers, preserves conflicts, and remains statel
     assert.equal(emptyResponse.status, 200);
     assert.equal((await emptyResponse.json()).success, true);
 
+    for (const [body, code] of [
+      [{ answers: [] }, 'INVALID_REQUEST_TEXT'],
+      [{ requestText }, 'INVALID_ANSWERS'],
+      [{ requestText, answers: {} }, 'INVALID_ANSWERS'],
+      [{ requestText, answers: [null] }, 'INVALID_ANSWER'],
+      [{ requestText, answers: [{}] }, 'UNKNOWN_FIELD'],
+      [{ requestText, answers: [{ field: 'budget', type: 'amount', value: '25000' }] }, 'INVALID_AMOUNT'],
+      [{ requestText, answers: [{ field: 'deadline', type: 'date', value: '2027-02-30' }] }, 'INVALID_DATE'],
+      [{ requestText, answers: [
+        { field: 'budget', type: 'amount', value: 1000 },
+        { field: 'budget', type: 'amount', value: 2000 },
+      ] }, 'DUPLICATE_FIELD'],
+    ]) {
+      const response = await post(body);
+      assert.equal(response.status, 400, code);
+      assert.equal((await response.json()).error.code, code);
+    }
+
     for (const [answer, code] of [
       [{ field: 'budget', type: 'option', value: 'arbitrary' }, 'INVALID_OPTION'],
       [{ field: 'budget', type: 'amount', value: -1 }, 'INVALID_AMOUNT'],
@@ -918,6 +939,28 @@ test('AI suggestions are optional, quote-verified, capped, and isolated from the
   assert.equal(capped.status, 'invalid');
 });
 
+test('AI provider refuses missing credentials or model without making a network call', async () => {
+  const previousKey = config.aiApiKey;
+  const previousModel = config.aiModel;
+  config.aiApiKey = '';
+  config.aiModel = '';
+  try {
+    await assert.rejects(getOpenAiSuggestions('untrusted request'), (error) => error.code === 'unavailable');
+  } finally {
+    config.aiApiKey = previousKey;
+    config.aiModel = previousModel;
+  }
+});
+
+test('production CORS allows only the configured Vercel origin', () => {
+  const options = { isDev: false, clientOrigins: ['https://brief-ready-ns5a.vercel.app'] };
+  assert.equal(isOriginAllowed('https://brief-ready-ns5a.vercel.app', options), true);
+  assert.equal(isOriginAllowed('https://brief-ready-ns5a.vercel.app/', options), true);
+  assert.equal(isOriginAllowed('http://localhost:5173', options), false);
+  assert.equal(isOriginAllowed('https://attacker.example', options), false);
+  assert.equal(isOriginAllowed('https://brief-ready-ns5a.vercel.app', { isDev: false, clientOrigins: ['*'] }), false);
+});
+
 test('POST /api/analyze keeps AI questions separate from checklist and readiness', async () => {
   const app = require('../server');
   app.locals.aiEnabled = true;
@@ -926,7 +969,7 @@ test('POST /api/analyze keeps AI questions separate from checklist and readiness
   await new Promise((resolve) => server.once('listening', resolve));
   try {
     const response = await fetch(`http://127.0.0.1:${server.address().port}/api/analyze`, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.42' },
       body: JSON.stringify({ requestText: 'I need a bakery website.', useAi: true }),
     });
     assert.equal(response.status, 200);
@@ -963,6 +1006,28 @@ test('repeated and rapid requests are safe, limited, and do not persist analyses
     assert.ok(rapid.every((response) => [200, 429].includes(response.status)));
     assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/api/history`)).status, 404);
   } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('unexpected analysis exceptions return a generic error without stack or internal details', async () => {
+  const app = require('../server');
+  app.locals.analyzer = () => { throw new Error('sensitive internal failure detail'); };
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once('listening', resolve));
+  try {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/analyze`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.42' },
+      body: JSON.stringify({ requestText: 'I need a website.' }),
+    });
+    assert.equal(response.status, 500);
+    const result = await response.json();
+    assert.equal(result.error.code, 'ANALYSIS_FAILED');
+    assert.equal(result.error.message, 'The request could not be analyzed.');
+    assert.equal(JSON.stringify(result).includes('sensitive internal failure detail'), false);
+    assert.equal(JSON.stringify(result).includes('stack'), false);
+  } finally {
+    delete app.locals.analyzer;
     await new Promise((resolve) => server.close(resolve));
   }
 });

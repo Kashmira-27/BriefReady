@@ -1,4 +1,4 @@
-const { aiApiKey, aiModel, aiTimeoutMs } = require('../config');
+const config = require('../config');
 
 class AiProviderError extends Error {
   constructor(code, message) {
@@ -9,21 +9,21 @@ class AiProviderError extends Error {
 }
 
 async function getOpenAiSuggestions(requestText) {
-  if (!aiApiKey || !aiModel) {
+  if (!config.aiApiKey || !config.aiModel) {
     throw new AiProviderError('unavailable', 'AI provider configuration is incomplete.');
   }
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), aiTimeoutMs);
+  const timer = setTimeout(() => controller.abort(), config.aiTimeoutMs);
   try {
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       signal: controller.signal,
       headers: {
-        authorization: `Bearer ${aiApiKey}`,
+        authorization: `Bearer ${config.aiApiKey}`,
         'content-type': 'application/json',
       },
       body: JSON.stringify({
-        model: aiModel,
+        model: config.aiModel,
         temperature: 0.1,
         response_format: { type: 'json_object' },
         messages: [

@@ -28,7 +28,7 @@ The API listens on `http://localhost:3001` by default. `npm run dev` starts it w
 | --- | --- | --- |
 | `PORT` | `3001` | HTTP listen port; Render supplies its own value. |
 | `NODE_ENV` | `development` | Enables local Vite CORS convenience only outside production. |
-| `CLIENT_ORIGIN` | `http://localhost:5173` | Comma separated exact frontend origins allowed by CORS. Wildcard CORS is rejected in production. |
+| `CLIENT_ORIGIN` | Development: `http://localhost:5173`; production: `https://brief-ready-ns5a.vercel.app` | Comma separated exact frontend origins allowed by CORS. Wildcard CORS is rejected in production. Set explicitly in Render if the frontend origin changes. |
 | `RATE_LIMIT_WINDOW_MS` | `900000` | General API rate limit window in milliseconds. |
 | `RATE_LIMIT_MAX` | `300` | General API requests per window and client IP. |
 | `MAX_REQUEST_TEXT_LENGTH` | `12000` | Maximum request text length for analysis and merge. |
@@ -62,7 +62,7 @@ Request:
 }
 ```
 
-`useAi` defaults to `false`. The following is an abbreviated example of the response shape (the full response also includes every checklist field and trust metric):
+`useAi` defaults to `false`. The following is an illustrative, abbreviated contract example; it is not a full response capture. The full response includes every checklist field and trust metric.
 
 ```json
 {
@@ -77,7 +77,7 @@ Request:
 }
 ```
 
-When `useAi` is true, the response keeps the rule based data unchanged and adds suggestions after the rule based questions:
+When `useAi` is true, the response keeps the rule based data unchanged and adds suggestions after the rule based questions. This illustrative suggestion matches a locally tested mocked-provider case; it is not evidence of a successful live OpenAI call:
 
 ```json
 {
@@ -86,8 +86,8 @@ When `useAi` is true, the response keeps the rule based data unchanged and adds 
     "status": "ok",
     "suggestions": [{
       "quote": "online order form",
-      "reason": "The form's required details are not specified.",
-      "question": "What information should customers provide when ordering?",
+      "reason": "The form details are unspecified.",
+      "question": "What should customers provide when ordering?",
       "label": "UNCLEAR",
       "source": "ai"
     }],
@@ -100,7 +100,7 @@ AI statuses are `off`, `ok`, `unavailable`, `timeout`, `invalid`, and `too_long`
 
 ### Hindi and Marathi requests
 
-The analyzer returns `language: "hi"` or `language: "mr"` for supported Devanagari text, and `"mixed"` for Hinglish/Roman Marathi or mixed-script requests. Clarification questions stay in English.
+The analyzer returns `language: "hi"` or `language: "mr"` for supported Devanagari-dominant requests, including requests with English product terms. Romanized Hindi/Marathi (Hinglish/Roman Marathi) is labeled `"mixed"`. Clarification questions stay in English.
 
 ```json
 { "requestText": "मुझे वेबसाइट चाहिए", "useAi": false }
@@ -154,7 +154,7 @@ server.js
 - `classificationEngine.js` extracts deliverables, features, content, design, deadlines, budgets, and other fields using conservative patterns, then adds missing checklist findings.
 - `data/hindi.json`, `data/marathi.json`, `data/hinglish.json`, and `data/romanMarathi.json` hold starter vocabulary for requirements, vagueness, deadlines, negation, hedging, and uncertainty.
 - `languageProcessor.js` detects response language, matches localized vocabulary without JavaScript `\b` boundaries, and creates English-language clarification metadata.
-- `utils/normalizer.js` normalizes one grapheme at a time using NFC and keeps source spans for every normalized UTF-16 code unit. `Intl.Segmenter` keeps combining marks with their source grapheme. This mapping lets `quoteVerifier.js` return offsets into the original text after normalized matching. Devanagari digits are converted only in the rule engine's matching copy; they occupy the same UTF-16 width, so original offsets remain usable.
+- `utils/normalizer.js` normalizes one grapheme at a time and keeps source spans for every normalized UTF-16 code unit. `Intl.Segmenter` keeps combining marks with their source grapheme; equivalent Unicode forms are matched while returned offsets still refer to the original request. Devanagari digits are converted only in the rule engine's matching copy; they occupy the same UTF-16 width, so original offsets remain usable.
 - `textAnalyzer.js` assembles findings, the checklist, brief, questions, trust counts, and readiness. Only verified rule findings and explicitly validated client answers feed the brief.
 - `mergeService.js` validates each answer and calls the analysis pipeline with field replacements. It has no database calls.
 - `aiProvider.js` is an OpenAI specific adapter. User text is passed as untrusted JSON data, and provider credentials stay in server environment variables. `aiSuggestionService.js` validates response structure, limits results to six, verifies literal quotes, and marks accepted suggestions `UNCLEAR` with source `ai`.
@@ -172,9 +172,9 @@ Run the suite with `npm test`. In this Windows environment, Node's test runner w
 node tests/analysis.test.js
 ```
 
-The suite covers S1–S5, R6, R7, quote invariants, English/Hinglish behavior, merge validation/conflicts, mocked AI responses and failures, invalid quotes, repeated requests, route rate limiting, and the team's supplied 60 case Hindi/Marathi acceptance set. The cases are preserved in `tests/data/hindi_marathi_test_sentences.json`. The regression test checks expected language and request type, every required label/field/quote anchor, prohibited confirmations, no-confirmation cases, and that finding offsets slice the exact original text. Optional (`required: false`) expectations are treated as stretch cases.
+The suite covers S1–S5, R6, R7, quote invariants, English/Hinglish behavior, production CORS allow/deny rules, merge validation/conflicts, mocked AI responses and failures, missing AI configuration, generic internal errors, invalid quotes, repeated requests, route rate limiting, and the team's supplied 60 case Hindi/Marathi acceptance set. The cases are preserved in `tests/data/hindi_marathi_test_sentences.json`. The regression test checks expected language and request type, every required label/field/quote anchor, prohibited confirmations, no-confirmation cases, and that finding offsets slice the exact original text. Optional (`required: false`) expectations are treated as stretch cases.
 
-Latest completed direct test run: **37 passed, 0 failed, 0 skipped** (`node tests/analysis.test.js`).
+Latest completed direct test run: **40 passed, 0 failed, 0 skipped** (`node tests/analysis.test.js`).
 
 ## Directory structure
 
@@ -196,6 +196,6 @@ shared/                   reserved for verified live response examples
 
 ## Deployment notes and known limitations
 
-Render can start the service with `npm start`; it binds to `PORT`. Set `NODE_ENV=production`, `CLIENT_ORIGIN` to the exact Vercel origin, and optional AI settings in Render's environment configuration. The live Render service and the team's Vercel origin have not been verified in this working session: Render's health URL returned a Cloudflare challenge, and the exact Vercel origin was not provided. No live response fixtures are committed. JSON snippets above are illustrative contract examples, not captured live responses.
+Render can start the service with `npm start`; it binds to `PORT`. Set `NODE_ENV=production`, `CLIENT_ORIGIN=https://brief-ready-ns5a.vercel.app`, and optional AI settings in Render's environment configuration. The production CORS default uses this exact Vercel origin, and local tests verify allow/deny behavior. The Vercel deployment itself and the live Render service have not been verified; the Render health URL returned a Cloudflare challenge. No live response fixtures are committed. The no-AI response was captured locally, and the enabled-AI excerpt used a mock provider. Neither is a live deployment sample.
 
-The Hindi and Marathi logic is a starter rule set, not a general translation system. Dates and wording outside the vocabulary and patterns can be missed; the supplied 60 sentence set is covered by regression checks but does not establish general language accuracy. The OpenAI adapter requires the team to select and configure `OPENAI_MODEL` and `AI_API_KEY`; the model ID was not supplied, so live AI behavior has not been verified. API rate limiting uses the process's in-memory store, so counters reset on restart and are not shared across multiple Render instances.
+The Hindi and Marathi logic is a starter rule set, not a general translation system. Dates and wording outside the vocabulary and patterns can be missed; the supplied 60 sentence set is covered by regression checks but does not establish general language accuracy. The OpenAI adapter requires the team to select and configure `OPENAI_MODEL` and `AI_API_KEY`; the model ID is not finalized, so live AI behavior has not been verified. API rate limiting uses the process's in-memory store, so counters reset on restart and are not shared across multiple Render instances.

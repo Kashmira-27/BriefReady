@@ -4,25 +4,20 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const config = require('./config');
 const analysisRoutes = require('./routes/analysisRoutes');
+const { isOriginAllowed } = require('./utils/corsOrigin');
 const { rateLimitWindowMs } = config;
 
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
-const clientOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
-  .split(',')
-  .map((origin) => origin.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
+const clientOrigins = config.clientOrigins.map((origin) => origin.replace(/\/+$/, ''));
 const isDev = config.nodeEnv !== 'production';
 
 app.use(helmet());
 app.use(cors({
   origin(origin, callback) {
-    if (!origin) return callback(null, true);
-    const normalized = origin.replace(/\/+$/, '');
-    const allowed = isDev && normalized === 'http://localhost:5173';
-    if (allowed || (isDev && clientOrigins.includes('*')) || clientOrigins.includes(normalized)) {
+    if (isOriginAllowed(origin, { isDev, clientOrigins })) {
       return callback(null, true);
     }
     return callback(new Error('Origin is not allowed by CORS.'));

@@ -5,10 +5,13 @@ const parsePositiveInt = (value, fallback) => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 };
 
+const nodeEnv = process.env.NODE_ENV || 'development';
+const productionClientDefault = 'https://brief-ready-ns5a.vercel.app';
+
 module.exports = {
   port: parsePositiveInt(process.env.PORT, 3001),
-  nodeEnv: process.env.NODE_ENV || 'development',
-  clientOrigins: (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+  nodeEnv,
+  clientOrigins: (process.env.CLIENT_ORIGIN || (nodeEnv === 'production' ? productionClientDefault : 'http://localhost:5173'))
     .split(',').map((origin) => origin.trim()).filter(Boolean),
   rateLimitWindowMs: parsePositiveInt(process.env.RATE_LIMIT_WINDOW_MS, 900000),
   rateLimitMax: parsePositiveInt(process.env.RATE_LIMIT_MAX, 300),

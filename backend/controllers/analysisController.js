@@ -19,7 +19,8 @@ async function analyzeRequest(req, res) {
     return res.status(413).json({ success: false, error: { code: 'REQUEST_TOO_LARGE', message: `Your request must be ${maxRequestTextLength.toLocaleString('en-US')} characters or fewer.` } });
   }
   try {
-    const result = analyzeText(requestText);
+    const analyzer = req.app.locals.analyzer || analyzeText;
+    const result = analyzer(requestText);
     const provider = req.app.locals.aiProvider || getOpenAiSuggestions;
     const ai = await getAiResult(requestText, useAi, provider);
     result.ai = ai;
