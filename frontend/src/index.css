@@ -10,7 +10,7 @@
   --border: #dddad4;
   --radius: 12px;
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.06);
-  --font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font: system-ui, "Segoe UI", "Nirmala UI", "Noto Sans Devanagari", "Mangal", sans-serif;
 
   --confirmed: #1a7e1a;
   --confirmed-bg: #eef7ee;
@@ -120,8 +120,9 @@ input, textarea {
 
 .steps {
   display: flex;
-  gap: 28px;
-  margin: 20px 0 32px 0;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin: 20px 0 28px 0;
   padding: 0;
   list-style: none;
   font-size: 15px;
@@ -145,6 +146,7 @@ input, textarea {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-height: 44px;
   border: 1px solid var(--border);
   background: var(--card);
   color: var(--text);
@@ -170,7 +172,7 @@ input, textarea {
 }
 
 .btn:disabled {
-  opacity: 0.55;
+  opacity: 0.72;
   cursor: not-allowed;
 }
 
@@ -236,7 +238,7 @@ input, textarea {
 
 .request-field {
   width: 100%;
-  min-height: 140px;
+  min-height: 160px;
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 14px 16px;
@@ -253,11 +255,10 @@ input, textarea {
   outline: 2px solid var(--text);
   outline-offset: 2px;
   box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.08);
-  min-height: 200px;
 }
 
 .request-field::placeholder {
-  color: #9a9991;
+  color: #666666;
 }
 
 .row-btns {
@@ -496,6 +497,9 @@ input, textarea {
   font-size: 14px;
   color: var(--text);
   white-space: pre-wrap;
+  line-height: 1.6;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
 }
 
 .finding-range {
@@ -562,14 +566,26 @@ input, textarea {
   margin-bottom: 12px;
 }
 
+.brief-field-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 6px;
+}
+
 .brief-field .field-label {
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
-  margin-bottom: 6px;
+  margin-bottom: 0;
   display: block;
+}
+
+.brief-field-header .client-answer-badge {
+  margin-left: 0;
 }
 
 .brief-field textarea {
@@ -594,8 +610,9 @@ input, textarea {
 
 .checklist .item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
   padding: 10px 0;
   border-bottom: 1px solid #f0efe5;
 }
@@ -615,6 +632,12 @@ input, textarea {
   padding: 4px 10px;
   border-radius: 8px;
   margin-left: auto;
+  flex-shrink: 0;
+}
+
+.checklist .client-answer-badge {
+  flex-shrink: 0;
+  margin-left: 0;
 }
 
 .checklist .status-pill.confirmed { color: var(--confirmed); background: var(--confirmed-bg); }
@@ -765,10 +788,76 @@ input, textarea {
 
 .loading p { margin: 0; font-size: 15px; }
 
+.language-note {
+  font-size: 13px;
+  color: var(--muted);
+  margin: -8px 0 16px 0;
+  line-height: 1.6;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+
+.field,
+.original-text {
+  font-family: system-ui, "Segoe UI", "Nirmala UI", "Noto Sans Devanagari", "Mangal", sans-serif;
+  line-height: 1.7;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+mark,
 .mark {
   background: #fff3b0;
   padding: 0 2px;
   border-radius: 2px;
+  font-family: system-ui, "Segoe UI", "Nirmala UI", "Noto Sans Devanagari", "Mangal", sans-serif;
+  line-height: 1.7;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+
+.finding-pill.client-badge {
+  color: #1a4d7e;
+  background: #e6f0fa;
+}
+
+.finding-pill.ai-badge {
+  color: #5b3a8a;
+  background: #efe9fa;
+}
+
+.excluded-section {
+  color: var(--muted);
+}
+
+.excluded-section .excluded-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 8px 0;
+}
+
+.excluded-section .finding-card {
+  opacity: 0.85;
+}
+
+.request-field,
+.brief-field textarea,
+.questions .question-text {
+  font-family: system-ui, "Segoe UI", "Nirmala UI", "Noto Sans Devanagari", "Mangal", sans-serif;
+  line-height: 1.6;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+
+.examples-row {
+  flex-wrap: wrap;
+}
+
+.examples-row .btn.chip {
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- Copy confirmation ---------- */
@@ -778,4 +867,355 @@ input, textarea {
   color: var(--confirmed);
   margin-left: 8px;
   white-space: nowrap;
+}
+
+/* ---------- AI option and suggestions ---------- */
+.ai-option {
+  margin-top: 12px;
+}
+
+.ai-option-label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  font-size: 15px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.ai-option-label input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.ai-option-note {
+  margin-top: 6px;
+}
+
+.ai-length-hint {
+  color: var(--unclear);
+  font-weight: 600;
+}
+
+.ai-status-message {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 0 0 12px 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.ai-suggestions .finding-card {
+  cursor: default;
+}
+
+.ai-suggestions .finding-card[role="button"] {
+  cursor: pointer;
+}
+
+.ai-suggestion-reason,
+.ai-suggestion-question {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.ai-suggestion-question {
+  font-weight: 600;
+}
+
+.ai-questions {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.ai-questions-header {
+  align-items: center;
+}
+
+.ai-questions-header h3 {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.ai-trust-line {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 14px 0 0 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Client reply page ---------- */
+.client-page {
+  max-width: 760px;
+}
+
+.client-page h1 {
+  font-size: 30px;
+  line-height: 1.2;
+  margin: 0 0 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.client-intro {
+  font-size: 16px;
+  line-height: 1.6;
+  margin: 0 0 18px 0;
+  overflow-wrap: anywhere;
+}
+
+.client-card {
+  margin-bottom: 14px;
+}
+
+.client-question {
+  display: block;
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0 0 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.client-fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.client-fieldset legend {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0 0 10px 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.client-input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 16px;
+  line-height: 1.5;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: system-ui, "Segoe UI", "Nirmala UI", "Noto Sans Devanagari", "Mangal", sans-serif;
+  overflow-wrap: anywhere;
+  margin-bottom: 10px;
+}
+
+.client-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 12px;
+  margin: 0 0 8px 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  font-size: 16px;
+  line-height: 1.4;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.client-choice input[type="radio"],
+.client-choice input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.client-other {
+  margin: 4px 0 8px 0;
+}
+
+.client-summary {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 18px 0 10px 0;
+}
+
+.client-error {
+  color: var(--excluded);
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0 0 12px 0;
+  overflow-wrap: anywhere;
+}
+
+.client-create {
+  min-height: 44px;
+  width: 100%;
+}
+
+.client-code {
+  margin-top: 16px;
+}
+
+.client-code-box {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.client-code-actions {
+  margin: 0 0 10px 0;
+}
+
+.client-code-actions .btn.small {
+  min-height: 44px;
+  padding: 10px 16px;
+}
+
+.client-page :focus-visible {
+  outline: 3px solid #111111;
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .client-page {
+    padding: 24px 16px 40px;
+  }
+
+  .client-page h1 {
+    font-size: 26px;
+  }
+}
+
+/* ---------- Ask the client (freelancer side) ---------- */
+.client-flow-guide {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 18px 0 12px 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.client-link-card {
+  margin-top: 0;
+}
+
+.client-link-created {
+  margin-top: 14px;
+}
+
+.client-link-url-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.client-link-url-row .client-link-input {
+  margin: 6px 0 0 0;
+}
+
+.client-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.client-link-open:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.client-link-input,
+.client-link-message,
+.client-link-code {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  margin: 6px 0 10px 0;
+  font-size: 15px;
+  line-height: 1.5;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: system-ui, "Segoe UI", "Nirmala UI", "Noto Sans Devanagari", "Mangal", sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.client-link-fields {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 8px 0 12px 0;
+  overflow-wrap: anywhere;
+}
+
+.client-link-apply {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.client-link-error {
+  color: var(--excluded);
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 10px 0 0 0;
+  overflow-wrap: anywhere;
+}
+
+.client-link-confirm {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--unclear);
+  border-radius: 8px;
+  background: var(--unclear-bg);
+}
+
+.client-link-confirm p {
+  margin: 0 0 12px 0;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.client-link-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.client-applied-banner {
+  background: var(--confirmed-bg);
+  border: 1px solid var(--confirmed);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  margin: 0 0 16px 0;
+  overflow-wrap: anywhere;
+}
+
+.client-answer-badge {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 8px;
+  margin-left: 8px;
+  border-radius: 999px;
+  color: #1a4d7e;
+  background: #e6f0fa;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
 }

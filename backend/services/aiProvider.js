@@ -193,10 +193,10 @@ async function getAiSuggestions(requestText) {
 
   const startedAt = Date.now();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), config.aiTimeoutMs);
+  let timer;
   const maxAttempts = 2;
 
-  try {
+  const runAttempts = async () => {
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       try {
         return await requestGeminiOnce(apiKey, model, requestText, controller.signal);
@@ -214,6 +214,17 @@ async function getAiSuggestions(requestText) {
         await sleep(RETRY_DELAY_MS);
       }
     }
+  };
+
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new AiProviderError('timeout', 'AI provider timed out.', { reason: 'timeout' }));
+    }, config.aiTimeoutMs);
+  });
+
+  try {
+    return await Promise.race([runAttempts(), timeoutPromise]);
   } finally {
     clearTimeout(timer);
   }

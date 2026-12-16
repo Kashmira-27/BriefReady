@@ -1,5 +1,5 @@
 const { detectVagueWords } = require('./vagueWordDetector');
-const { normalizeWithMap } = require('../utils/normalizer');
+const { normalizeWithMap, stripZeroWidthWithMap } = require('../utils/normalizer');
 const { analyzeLocalizedText } = require('./languageProcessor');
 
 const NUMBER_WORDS = {
@@ -121,6 +121,26 @@ const VAGUE_SKIP_IN_FEATURES = new Set([
   'creative', 'premium',
 ]);
 
+function maskWithSpaces(text, regex) {
+  return text.replace(regex, (match) => ' '.repeat(match.length));
+}
+
+function maskNonRequirementTokens(text, { maskHexAndUrls = true } = {}) {
+  let masked = String(text);
+  masked = maskWithSpaces(masked, /<script\b[^>]*>[\s\S]*?<\/script>/gi);
+  masked = maskWithSpaces(masked, /<style\b[^>]*>[\s\S]*?<\/style>/gi);
+  masked = maskWithSpaces(masked, /<\/?[a-zA-Z][^>]*>/g);
+  masked = maskWithSpaces(masked, /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g);
+  if (maskHexAndUrls) {
+    masked = maskWithSpaces(masked, /(?:https?:\/\/|www\.)[^\s<>"{}|\\^`\[\]]+/gi);
+    masked = maskWithSpaces(masked, /(?:^|(?<=[\s(\["']))#[A-Za-z0-9_]+/g);
+  } else {
+    masked = maskWithSpaces(masked, /(?:^|(?<=[\s(\["']))#(?![0-9a-f]{3,6}\b)[A-Za-z0-9_]+/gi);
+  }
+  masked = maskWithSpaces(masked, /(?:^|(?<=[\s(\["']))@[A-Za-z0-9_.-]+/g);
+  return masked;
+}
+
 function escapeRegExp(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -194,19 +214,48 @@ function isNegatedBefore(text, start) {
     text.lastIndexOf(',', start - 1) + 1
   );
   const prefix = text.slice(Math.max(clauseStart, start - 50), start);
-  if (/\b(?:not|no|never|without|don'?t\s+(?:need|want|include|have)|do\s+not\s+(?:need|want|include|have)|doesn'?t\s+(?:need|want|include)|does\s+not\s+(?:need|want|include)|won'?t\s+(?:need|want|include)|can'?t\s+(?:afford|do|spend)|cannot\s+(?:afford|do|spend)|instead\s+of|rather\s+than|skip|exclude|excluding|except)\s+(?:a|an|the|any)?\s*$/i.test(prefix)) {
+  if (/\b(?:not|no|never|without|bina|don'?t\s+(?:need|want|include|have)|do\s+not\s+(?:need|want|include|have)|doesn'?t\s+(?:need|want|include)|does\s+not\s+(?:need|want|include)|won'?t\s+(?:need|want|include)|can'?t\s+(?:afford|do|spend)|cannot\s+(?:afford|do|spend)|instead\s+of|rather\s+than|skip|exclude|excluding|except)\s+(?:a|an|the|any|ek)?\s*$/i.test(prefix)) {
     return true;
   }
-  if (/\b(?:without|no|not|don'?t\s+(?:need|want)|do\s+not\s+(?:need|want)|exclude|excluding|skip)\b[^.!?\n,;]*(?:\bor\b|\band\b)\s+(?:a|an|the|any)?\s*$/i.test(prefix)) {
+  if (/\b(?:without|bina|no|not|don'?t\s+(?:need|want)|do\s+not\s+(?:need|want)|exclude|excluding|skip)\b[^.!?\n,;]*(?:\bor\b|\band\b)\s+(?:a|an|the|any)?\s*$/i.test(prefix)) {
     return true;
   }
   return false;
 }
 
+const ROMAN_POST_NEG_RE = /^\s*(?:(?:ki|chi)\s+(?:zaroorat|jarurat|garaj)\s+)?(?:nahi|nahin|nako|mat)(?:\s+(?:chahiye|chahie|banana|banani|banwana|havi|have|hava|pahije|karna|karni|hai|aahe))?\b/i;
+
 function isNegatedFeature(text, start, end) {
   if (isNegatedBefore(text, start)) return true;
-  const suffix = text.slice(end, Math.min(text.length, end + 36));
-  return /^\s*(?:(?:is|are|was|were|be|being|been)\s+)?(?:not|never|isn't|aren't|wasn't|weren't)\s+(?:needed|required|wanted|included|supported|available|necessary|used)\b/i.test(suffix);
+  const suffix = text.slice(end, Math.min(text.length, end + 45));
+  if (/^\s*(?:(?:is|are|was|were|be|being|been)\s+)?(?:not|never|isn't|aren't|wasn't|weren't)\s+(?:needed|required|wanted|included|supported|available|necessary|used)\b/i.test(suffix)) {
+    return true;
+  }
+  return ROMAN_POST_NEG_RE.test(suffix);
+}
+
+function isHedgedFeature(text, start, end) {
+  const clauseStart = Math.max(
+    text.lastIndexOf('.', start - 1),
+    text.lastIndexOf('!', start - 1),
+    text.lastIndexOf('?', start - 1),
+    text.lastIndexOf(';', start - 1),
+    text.lastIndexOf('\n', start - 1)
+  ) + 1;
+  const commaStart = text.lastIndexOf(',', start - 1) + 1;
+  const prefixStart = Math.max(clauseStart, commaStart, start - 45);
+  const before = text.slice(prefixStart, start);
+  const rest = text.slice(end, Math.min(text.length, end + 35));
+  const stopIdx = rest.search(/[.!?\n;]/);
+  const after = stopIdx >= 0 ? rest.slice(0, stopIdx) : rest;
+
+  if (/\b(?:maybe|perhaps|possibly|might|not\s+sure(?:\s+(?:if|about))?|unsure(?:\s+(?:if|about))?|shayad|kadachit|kadhachit|pata\s+nahi|ho\s+sakta\s+hai)\b[^.!?\n;]*$/i.test(before)) {
+    return true;
+  }
+  if (/^\s*(?:,\s*)?(?:maybe\s+not|maybe|perhaps|or\s+not|not\s+sure|shayad|kadachit|kadhachit|pata\s+nahi|ho\s+sakta\s+hai)\b/i.test(after)) {
+    return true;
+  }
+  return false;
 }
 
 function isAbsenceStatement(text, start, end) {
@@ -225,13 +274,14 @@ function excludedFinding(text, start, end, category, field) {
     text.lastIndexOf('\n', start - 1)
   ) + 1;
   const prefix = text.slice(clauseStart, start);
-  const negatorRe = /\b(?:no|without|not|never|exclude(?:d)?|skip|don't|do\s+not|doesn't|does\s+not|didn't|did\s+not|won't|will\s+not|can't|cannot)\b(?:\s+(?:need|want|require|include))?\b/gi;
+  const negatorRe = /\b(?:no|without|bina|not|never|exclude(?:d)?|skip|don't|do\s+not|doesn't|does\s+not|didn't|did\s+not|won't|will\s+not|can't|cannot)\b(?:\s+(?:need|want|require|include))?\b/gi;
   let negator;
   let found;
   while ((found = negatorRe.exec(prefix)) !== null) negator = found;
   if (!isNegatedFeature(text, start, end)) return null;
   if (!negator) {
-    const suffix = text.slice(end).match(/^\s*(?:(?:is|are|was|were)\s+)?(?:not|never|isn't|aren't|wasn't|weren't)\s+(?:needed|required|wanted|included|supported|available|necessary|used)\b/i);
+    const suffix = text.slice(end).match(/^\s*(?:(?:is|are|was|were)\s+)?(?:not|never|isn't|aren't|wasn't|weren't)\s+(?:needed|required|wanted|included|supported|available|necessary|used)\b/i)
+      || text.slice(end).match(ROMAN_POST_NEG_RE);
     if (!suffix) return null;
     const quote = text.slice(start, end + suffix[0].length).trim();
     return {
@@ -246,7 +296,8 @@ function excludedFinding(text, start, end, category, field) {
     if (/\bi\s*$/i.test(beforeNegator)) quoteStart = beforeNegator.search(/\bi\s*$/i) + clauseStart;
   }
   let quoteEnd = end;
-  const trailingNeed = text.slice(end).match(/^\s*(?:is\s+)?(?:not\s+)?(?:needed|required|wanted|included|supported|available|necessary)\b/i);
+  const trailingNeed = text.slice(end).match(/^\s*(?:is\s+)?(?:not\s+)?(?:needed|required|wanted|included|supported|available|necessary)\b/i)
+    || text.slice(end).match(/^\s*ke\b/i);
   if (trailingNeed) quoteEnd += trailingNeed[0].length;
   const quote = text.slice(quoteStart, quoteEnd).trim();
   if (!quote) return null;
@@ -261,20 +312,20 @@ function wordsCount(str) {
   return str.trim().split(/\s+/).filter(Boolean).length;
 }
 
-function detectType(text) {
+function detectType(text, contentSpans = []) {
   const normalized = normalizeApostrophes(text);
 
   // Track spans like "logo for my website" where "website" is only the usage target of a logo request
   const logoForWebsiteSpans = [];
   for (const m of findAll(normalized, /\blogo\s+for\s+(?:(?:my|our|the|a|an|this)\s+)?(?:existing\s+)?(?:website|web\s*site|site)\b/gi)) {
-    if (!isNegatedBefore(normalized, m.start)) logoForWebsiteSpans.push(m);
+    if (!isNegatedFeature(normalized, m.start, m.end)) logoForWebsiteSpans.push(m);
   }
 
   // If a non-website primary deliverable is requested and "website" is only an existing/integration context, stay generic
   const nonWebPrimaryRe = /\b(?:mobile\s+app(?:lication)?|android\s+app(?:lication)?|ios\s+app(?:lication)?|flutter\s+app|desktop\s+app(?:lication)?|chatbot|whatsapp\s+bot|telegram\s+bot|bot|python\s+script|script|scraper|chrome\s+extension|browser\s+extension|api|brochure|poster|flyer|banner|video|animation)\b/gi;
   let hasNonWebPrimary = false;
   for (const m of findAll(normalized, nonWebPrimaryRe)) {
-    if (!isNegatedBefore(normalized, m.start)) {
+    if (!isNegatedFeature(normalized, m.start, m.end)) {
       hasNonWebPrimary = true;
       break;
     }
@@ -282,7 +333,7 @@ function detectType(text) {
 
   const websiteRe = /\b(?:website|web\s*site|web\s*page|webpage|landing\s*page|online\s+store|e-?commerce\s+(?:store|site|website)|ecommerce\s+(?:store|site|website)|shopify\s+store|wordpress\s+site|site)\b/gi;
   for (const m of findAll(normalized, websiteRe)) {
-    if (isNegatedBefore(normalized, m.start)) continue;
+    if (isNegatedFeature(normalized, m.start, m.end)) continue;
     if (overlapsAny(logoForWebsiteSpans, m.start, m.end)) continue;
     if (hasNonWebPrimary) {
       const ctx = normalized.slice(Math.max(0, m.start - 30), m.start);
@@ -293,7 +344,8 @@ function detectType(text) {
     return 'website';
   }
   for (const m of findAll(normalized, /\blogo\b/gi)) {
-    if (!isNegatedBefore(normalized, m.start)) return 'logo';
+    if (overlapsAny(contentSpans, m.start, m.end)) continue;
+    if (!isNegatedFeature(normalized, m.start, m.end)) return 'logo';
   }
 
   // Detect business problem / case-study briefs when no software/website/logo deliverable is requested
@@ -304,7 +356,7 @@ function detectType(text) {
   return 'generic';
 }
 
-function extractDeliverable(text, type) {
+function extractDeliverable(text, type, contentSpans = [], rawSource = text) {
   const findings = [];
   const normalized = normalizeApostrophes(text);
 
@@ -317,8 +369,12 @@ function extractDeliverable(text, type) {
     const before = normalized.slice(0, noun.start);
     const determinerMatch = before.match(/\b(?:apni|my|the|a|an|our|this|that|his|her)\s*$/iu);
     const start = determinerMatch ? determinerMatch.index : noun.start;
-    if (isNegatedBefore(normalized, start)) continue;
-    const quote = text.slice(start, websiteEnd);
+    if (isNegatedFeature(normalized, start, websiteEnd)) {
+      const excluded = excludedFinding(rawSource, start, websiteEnd, 'deliverable', 'deliverable');
+      if (excluded && !overlapsAny(findings, excluded.start, excluded.end)) findings.push(excluded);
+      continue;
+    }
+    const quote = rawSource.slice(start, websiteEnd);
     findings.push({
       label: 'CONFIRMED', text: 'website for a shop', quote, start, end: websiteEnd,
       category: 'deliverable', subType: null, field: 'deliverable', source: 'rules', verified: false,
@@ -331,13 +387,17 @@ function extractDeliverable(text, type) {
     'gi'
   );
   for (const m of findAll(normalized, nounForTargetRe)) {
-    if (isNegatedBefore(normalized, m.start)) continue;
+    if (isNegatedFeature(normalized, m.start, m.end)) {
+      const excluded = excludedFinding(rawSource, m.start, m.end, 'deliverable', 'deliverable');
+      if (excluded && !overlapsAny(findings, excluded.start, excluded.end)) findings.push(excluded);
+      continue;
+    }
     const phrase = trimDeliverablePhrase(m.quote);
     if (!phrase || /\bfor\s*$/i.test(phrase)) continue;
     const start = m.start;
     const end = start + phrase.length;
     if (overlapsAny(findings, start, end)) continue;
-    const quote = text.slice(start, end);
+    const quote = rawSource.slice(start, end);
     findings.push({
       label: 'CONFIRMED', text: quote, quote, start, end,
       category: 'deliverable', subType: null, field: 'deliverable', source: 'rules', verified: false,
@@ -351,12 +411,12 @@ function extractDeliverable(text, type) {
   );
   for (const m of findAll(normalized, modifiedNounRe)) {
     if (isNegatedFeature(normalized, m.start, m.end)) {
-      const excluded = excludedFinding(text, m.start, m.end, 'deliverable', 'deliverable');
+      const excluded = excludedFinding(rawSource, m.start, m.end, 'deliverable', 'deliverable');
       if (excluded && !overlapsAny(findings, excluded.start, excluded.end)) findings.push(excluded);
       continue;
     }
     if (overlapsAny(findings, m.start, m.end)) continue;
-    const quote = text.slice(m.start, m.end);
+    const quote = rawSource.slice(m.start, m.end);
     findings.push({
       label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
       category: 'deliverable', subType: null, field: 'deliverable', source: 'rules', verified: false,
@@ -367,15 +427,16 @@ function extractDeliverable(text, type) {
   const standaloneNounRe = new RegExp(`\\b${DELIVERABLE_NOUN_GROUP}\\b`, 'gi');
   for (const m of findAll(normalized, standaloneNounRe)) {
     if (isNegatedFeature(normalized, m.start, m.end)) {
-      const excluded = excludedFinding(text, m.start, m.end, 'deliverable', 'deliverable');
+      const excluded = excludedFinding(rawSource, m.start, m.end, 'deliverable', 'deliverable');
       if (excluded && !overlapsAny(findings, excluded.start, excluded.end)) findings.push(excluded);
       continue;
     }
+    if (overlapsAny(contentSpans, m.start, m.end)) continue;
     if (overlapsAny(findings, m.start, m.end)) continue;
     // On a website request, a blog is usually a content feature rather than a
     // second deliverable. The feature extractor below will classify it there.
     if (/^blog$/i.test(m.quote) && findings.some((item) => /\b(?:website|web\s*site|site|store|shop)\b/i.test(item.text))) continue;
-    const quote = text.slice(m.start, m.end);
+    const quote = rawSource.slice(m.start, m.end);
     findings.push({
       label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
       category: 'deliverable', subType: null, field: 'deliverable', source: 'rules', verified: false,
@@ -523,6 +584,8 @@ function isNonFeatureChunk(chunk, text, start, end, reservedSpans) {
   if (/(?:[$₹€£]|\b(?:inr|usd|eur|gbp|budget|deadline|rupees?|dollars?)\b)/i.test(lower)) return true;
   if (/^(?:my|our|your|the|this|that|it|them|us|me|you|i|we|he|she|they|please)\b/i.test(lower)) return true;
   if (/^(?:by|before|until|till|on|in|within|after|for)\s+/i.test(lower)) return true;
+  if (/^(?:maybe(?:\s+not)?|perhaps|possibly|or\s+not|not\s+sure|unsure|shayad|kadachit|kadhachit|pata\s+nahi|ho\s+sakta\s+hai)$/i.test(lower)) return true;
+  if (/\b(?:maybe\s+not|pata\s+nahi|ho\s+sakta\s+hai)\b/i.test(lower)) return true;
   if (/\b(?:chahiye|banana|look|feel|design)\b/i.test(lower)) return true;
   if (overlapsAny(reservedSpans, start, end)) return true;
   return false;
@@ -549,11 +612,14 @@ function extractFeatures(text, reservedSpans = []) {
 
   // 1. "online order form" / "order form" (keeps subType: 'order_form' for S1 question trigger)
   for (const m of findAll(normalized, /\b(?:online\s+)?order\s+form\b/gi)) {
-    if (isNegatedBefore(normalized, m.start) || isQuestionInquiry(normalized, m.start, m.end)) continue;
+    if (isNegatedFeature(normalized, m.start, m.end) || isQuestionInquiry(normalized, m.start, m.end)) continue;
     const quote = text.slice(m.start, m.end);
+    const hedged = isHedgedFeature(normalized, m.start, m.end);
     findings.push({
-      label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
-      category: 'feature', subType: 'order_form', field: 'features', source: 'rules', verified: false,
+      label: hedged ? 'UNCLEAR' : 'CONFIRMED',
+      text: hedged ? `Not certain: ${quote}` : quote,
+      quote, start: m.start, end: m.end,
+      category: 'feature', subType: hedged ? null : 'order_form', field: 'features', source: 'rules', verified: false,
     });
   }
 
@@ -582,8 +648,11 @@ function extractFeatures(text, reservedSpans = []) {
       const promoContext = normalized.slice(Math.max(0, m.start - 40), Math.min(normalized.length, m.end + 40));
       if (/\boffers?\b[^.!?;]*\b(?:coupons?|discounts?)\b[^.!?;]*\bon\s+(?:our\s+)?[\w-]+/i.test(promoContext)) continue;
       const quote = text.slice(m.start, m.end);
+      const hedged = isHedgedFeature(normalized, m.start, m.end);
       findings.push({
-        label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
+        label: hedged ? 'UNCLEAR' : 'CONFIRMED',
+        text: hedged ? `Not certain: ${quote}` : quote,
+        quote, start: m.start, end: m.end,
         category: 'feature', subType: null, field: 'features', source: 'rules', verified: false,
       });
     }
@@ -638,8 +707,11 @@ function extractFeatures(text, reservedSpans = []) {
       if (isNonFeatureChunk(raw, text, absStart, absEnd, reservedSpans)) continue;
 
       const quote = text.slice(absStart, absEnd);
+      const hedged = isHedgedFeature(normalized, absStart, absEnd);
       findings.push({
-        label: 'CONFIRMED', text: quote, quote, start: absStart, end: absEnd,
+        label: hedged ? 'UNCLEAR' : 'CONFIRMED',
+        text: hedged ? `Not certain: ${quote}` : quote,
+        quote, start: absStart, end: absEnd,
         category: 'feature', subType: null, field: 'features', source: 'rules', verified: false,
       });
     }
@@ -662,8 +734,11 @@ function extractFeatures(text, reservedSpans = []) {
       if (isNegatedFeature(normalized, absStart, absEnd) || overlapsAny(findings, absStart, absEnd)) continue;
       if (isNonFeatureChunk(itemText, text, absStart, absEnd, reservedSpans)) continue;
       const quote = text.slice(absStart, absEnd);
+      const hedged = isHedgedFeature(normalized, absStart, absEnd);
       findings.push({
-        label: 'CONFIRMED', text: quote, quote, start: absStart, end: absEnd,
+        label: hedged ? 'UNCLEAR' : 'CONFIRMED',
+        text: hedged ? `Not certain: ${quote}` : quote,
+        quote, start: absStart, end: absEnd,
         category: 'feature', subType: null, field: 'features', source: 'rules', verified: false,
       });
     }
@@ -1339,6 +1414,7 @@ function extractStyle(text, type) {
   ];
   for (const re of concreteDesignPatterns) {
     for (const m of findAll(normalized, re)) {
+      if (isHedgedFeature(normalized, m.start, m.end)) continue;
       const quote = text.slice(m.start, m.end);
       addFindingIfNonOverlapping(findings, {
         label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
@@ -1347,8 +1423,9 @@ function extractStyle(text, type) {
     }
   }
 
-  // Vague style words (UNCLEAR)
-  const vague = detectVagueWords(normalized);
+  // Vague style words (UNCLEAR) — mask URLs/emails/tags so domain words are not flagged
+  const vagueSource = normalizeApostrophes(maskNonRequirementTokens(text, { maskHexAndUrls: true }));
+  const vague = detectVagueWords(vagueSource);
   const seenWords = new Set();
   for (const v of vague) {
     const word = v.word.toLowerCase();
@@ -1370,12 +1447,38 @@ function extractStyle(text, type) {
   return findings;
 }
 
+function remapFinding(item, zw, originalText) {
+  if (!item || typeof item.start !== 'number' || typeof item.end !== 'number' || item.end <= item.start) {
+    return item;
+  }
+  const origStart = zw.startMap[item.start];
+  const origEnd = zw.endMap[item.end - 1];
+  if (typeof origStart !== 'number' || typeof origEnd !== 'number') return item;
+  const origQuote = originalText.slice(origStart, origEnd);
+  return {
+    ...item,
+    text: item.text === item.quote ? origQuote : item.text,
+    quote: origQuote,
+    start: origStart,
+    end: origEnd,
+  };
+}
+
 function classifyRequest(text) {
   const localized = analyzeLocalizedText(text);
-  const detectedType = detectType(text);
+  const zw = stripZeroWidthWithMap(text);
+  const workingText = zw.stripped;
+  const maskedCore = maskNonRequirementTokens(workingText, { maskHexAndUrls: true });
+  const maskedStyle = maskNonRequirementTokens(workingText, { maskHexAndUrls: false });
+
+  const content = extractContent(maskedCore);
+  const informalContent = extractInformalContent(maskedCore, content);
+  const contentSpans = [...content, ...informalContent];
+
+  const detectedType = detectType(maskedCore, contentSpans);
   const hasLocalizedDeliverable = localized.findings.some((item) => item.category === 'deliverable' && item.label === 'CONFIRMED');
-  const hasDevanagari = /\p{Script=Devanagari}/u.test(text);
-  const mixedScriptRequest = hasDevanagari && /\b(?:website|web\s*site|logo)\b/i.test(text) && /(?:चाहिए|हवी|हवा|हवे|पाहिजे)/u.test(text);
+  const hasDevanagari = /\p{Script=Devanagari}/u.test(workingText);
+  const mixedScriptRequest = hasDevanagari && /\b(?:website|web\s*site|logo)\b/i.test(maskedCore) && /(?:चाहिए|हवी|हवा|हवे|पाहिजे)/u.test(workingText);
   const type = hasDevanagari && !hasLocalizedDeliverable && !mixedScriptRequest
     ? 'generic'
     : detectedType === 'generic' && localized.type !== 'generic' ? localized.type : detectedType;
@@ -1384,23 +1487,21 @@ function classifyRequest(text) {
     if (localField && !fields.includes(localField)) fields.push(localField);
   }
 
-  const deliverables = extractDeliverable(text, type);
-  const pages = extractPages(text, fields);
-  const content = extractContent(text);
-  const informalContent = extractInformalContent(text, content);
-  const exactDeadlines = extractDeadline(text);
-  const vagueDeadlines = extractVagueDeadline(text, exactDeadlines);
-  const informalDeadlines = extractInformalDeadline(text, [...exactDeadlines, ...vagueDeadlines]);
-  const budgets = extractBudget(text);
-  const informalBudgets = extractInformalBudget(text, budgets);
-  const revisions = extractRevisions(text);
-  const definitionOfDone = extractDefinitionOfDone(text, fields);
-  const domainHosting = extractDomainHosting(text, fields);
-  const logoFields = extractLogoFields(text, fields);
-  const offering = extractOffering(text, fields);
-  const problems = extractProblems(text, fields);
-  const targetAudience = extractTargetAudience(text, fields);
-  const style = extractStyle(text, type);
+  const deliverables = extractDeliverable(maskedCore, type, contentSpans, workingText);
+  const pages = extractPages(maskedCore, fields);
+  const exactDeadlines = extractDeadline(maskedCore);
+  const vagueDeadlines = extractVagueDeadline(maskedCore, exactDeadlines);
+  const informalDeadlines = extractInformalDeadline(maskedCore, [...exactDeadlines, ...vagueDeadlines]);
+  const budgets = extractBudget(maskedCore);
+  const informalBudgets = extractInformalBudget(maskedCore, budgets);
+  const revisions = extractRevisions(maskedCore);
+  const definitionOfDone = extractDefinitionOfDone(maskedCore, fields);
+  const domainHosting = extractDomainHosting(maskedCore, fields);
+  const logoFields = extractLogoFields(maskedCore, fields);
+  const offering = extractOffering(maskedCore, fields);
+  const problems = extractProblems(maskedCore, fields);
+  const targetAudience = extractTargetAudience(maskedCore, fields);
+  const style = extractStyle(maskedStyle, type);
 
   const reservedForFeatures = [
     ...deliverables, ...pages, ...content, ...informalContent,
@@ -1408,11 +1509,10 @@ function classifyRequest(text) {
     ...budgets, ...informalBudgets, ...revisions, ...domainHosting,
     ...definitionOfDone, ...logoFields, ...offering, ...problems, ...targetAudience, ...style,
   ];
-  const features = type === 'problem' ? [] : extractFeatures(text, reservedForFeatures);
-  const informalFeatures = type === 'problem' ? [] : extractInformalFeatures(text, features);
+  const features = type === 'problem' ? [] : extractFeatures(maskedCore, reservedForFeatures);
+  const informalFeatures = type === 'problem' ? [] : extractInformalFeatures(maskedCore, features);
 
-  const allFindings = [
-    ...localized.findings,
+  const coreFindings = [
     ...deliverables,
     ...pages,
     ...features,
@@ -1432,9 +1532,14 @@ function classifyRequest(text) {
     ...informalDeadlines,
     ...informalBudgets,
     ...style,
+  ].map((item) => remapFinding(item, zw, text));
+
+  const allFindings = [
+    ...localized.findings,
+    ...coreFindings,
   ];
 
-  // Dedupe: same category + normalized phrase → keep first occurrence
+  // Dedupe: same field + normalized phrase → keep first occurrence
   const seen = new Set();
   const deduped = [];
   for (const f of allFindings) {
@@ -1444,14 +1549,14 @@ function classifyRequest(text) {
     deduped.push(f);
   }
 
-  // Safeguard 1: same category + identical quote+offsets → keep the longer/more specific text
+  // Safeguard 1: same field + identical quote+offsets → keep the longer/more specific text
   const seenSpan = new Set();
   const spanDeduped = [];
   for (const f of deduped) {
     if (f.label === 'MISSING') { spanDeduped.push(f); continue; }
-    const spanKey = `${f.category}:${f.quote}:${f.start}:${f.end}`;
+    const spanKey = `${f.field || f.category}:${f.quote}:${f.start}:${f.end}`;
     if (seenSpan.has(spanKey)) {
-      const idx = spanDeduped.findIndex((g) => g.category === f.category && g.quote === f.quote && g.start === f.start && g.end === f.end);
+      const idx = spanDeduped.findIndex((g) => (g.field || g.category) === (f.field || f.category) && g.quote === f.quote && g.start === f.start && g.end === f.end);
       if (idx >= 0 && f.text.length > spanDeduped[idx].text.length) {
         spanDeduped[idx] = f;
       }

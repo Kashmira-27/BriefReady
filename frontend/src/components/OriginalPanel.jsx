@@ -1,43 +1,30 @@
 import React, { useEffect, useRef } from 'react';
-
-function renderParts(text, highlight, markRef) {
-  if (!text) return '';
-  if (!highlight) return text;
-  const { start, end } = highlight;
-  if (
-    typeof start !== 'number' ||
-    typeof end !== 'number' ||
-    !Number.isFinite(start) ||
-    !Number.isFinite(end) ||
-    start < 0 ||
-    end > text.length ||
-    start >= end
-  ) {
-    return text;
-  }
-  return (
-    <>
-      {text.slice(0, start)}
-      <mark ref={markRef}>{text.slice(start, end)}</mark>
-      {text.slice(end)}
-    </>
-  );
-}
+import { splitHighlight } from '../lib/highlight.js';
 
 export default function OriginalPanel({ text, highlight }) {
   const markRef = useRef(null);
+  const safeText = typeof text === 'string' ? text : '';
+  const parts = highlight ? splitHighlight(safeText, highlight.start, highlight.end) : null;
 
   useEffect(() => {
-    if (highlight && markRef.current) {
+    if (parts && markRef.current) {
       markRef.current.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
-  }, [highlight, text]);
+  }, [highlight, text, parts]);
 
   return (
     <section className="panel">
       <h2>Original request</h2>
-      <div className="field">
-        {renderParts(text, highlight, markRef)}
+      <div className="field original-text">
+        {parts ? (
+          <>
+            {parts.before}
+            <mark ref={markRef}>{parts.match}</mark>
+            {parts.after}
+          </>
+        ) : (
+          safeText
+        )}
       </div>
     </section>
   );

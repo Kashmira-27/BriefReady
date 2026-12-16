@@ -26,12 +26,34 @@ app.use(cors({
 app.use(express.json({ limit: `${Math.ceil(config.maxRequestTextLength / 1024) + 10}kb` }));
 app.use('/api/analyze', rateLimit({
   windowMs: rateLimitWindowMs,
-  limit: 30,
+  limit: config.rateLimitAiMax,
+  skip: (req) => req.body?.useAi !== true,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   handler: (_req, res) => res.status(429).json({
     success: false,
-    error: { code: 'AI_ROUTE_RATE_LIMITED', message: 'Too many analysis requests. Please wait before trying again.' },
+    error: { code: 'AI_ROUTE_RATE_LIMITED', message: 'Too many AI analysis requests. Please wait before trying again.' },
+  }),
+}));
+app.use('/api/analyze', rateLimit({
+  windowMs: rateLimitWindowMs,
+  limit: config.rateLimitAnalyzeMax,
+  skip: (req) => req.body?.useAi === true,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: (_req, res) => res.status(429).json({
+    success: false,
+    error: { code: 'RATE_LIMITED', message: 'Too many analysis requests. Please wait before trying again.' },
+  }),
+}));
+app.use('/api/merge', rateLimit({
+  windowMs: rateLimitWindowMs,
+  limit: config.rateLimitAnalyzeMax,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: (_req, res) => res.status(429).json({
+    success: false,
+    error: { code: 'RATE_LIMITED', message: 'Too many merge requests. Please wait before trying again.' },
   }),
 }));
 app.use('/api', rateLimit({

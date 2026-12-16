@@ -1,5 +1,27 @@
-// Normalize one grapheme at a time so every normalized UTF-16 code unit keeps
-// the complete span of the source grapheme that produced it.
+const ZERO_WIDTH_RE = /[\u200B\u200C\u200D\u2060\uFEFF]/u;
+
+function stripZeroWidthWithMap(input, { convertDevanagariDigits = false } = {}) {
+  const source = String(input);
+  let stripped = '';
+  const startMap = [];
+  const endMap = [];
+  const devanagariDigits = '०१२३४५६७८९';
+
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    if (ZERO_WIDTH_RE.test(ch)) {
+      continue;
+    }
+    const mapped = convertDevanagariDigits && /[०-९]/.test(ch)
+      ? String(devanagariDigits.indexOf(ch))
+      : ch;
+    stripped += mapped;
+    startMap.push(i);
+    endMap.push(i + 1);
+  }
+  return { stripped, startMap, endMap };
+}
+
 const segmenter = typeof Intl.Segmenter === 'function'
   ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
   : null;
@@ -42,7 +64,7 @@ function normalizeWithMap(input) {
     // for matching while retaining the full original grapheme span in maps.
     const folded = segment.normalize('NFD').replace(/\u093c/gu, '').normalize('NFC').toLocaleLowerCase('en-US');
     for (const unit of folded) {
-      if (/\p{Cf}/u.test(unit)) continue;
+      if (ZERO_WIDTH_RE.test(unit) || /\p{Cf}/u.test(unit)) continue;
       const ch = unit === '\u2019' || unit === '\u2018' ? "'" : unit;
       normalized += ch;
       for (let i = 0; i < ch.length; i += 1) {
@@ -65,4 +87,4 @@ function normalizeText(input) {
   return String(input).normalize('NFC');
 }
 
-module.exports = { normalizeWithMap, normalizeText, graphemes };
+module.exports = { normalizeWithMap, normalizeText, graphemes, stripZeroWidthWithMap };

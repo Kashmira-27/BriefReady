@@ -1,5 +1,6 @@
 import React from 'react';
 import CopyButton from './CopyButton';
+import { clientBadgeInfo } from '../lib/clientFlow.js';
 
 const FIELD_LABELS = {
   projectName: 'Project name',
@@ -93,10 +94,16 @@ export default function ChecklistPanel({ brief, analysis, checklist }) {
         {checklist.map((item) => {
           const status = normalizeStatus(item.status);
           const value = fieldValueText(item.value);
+          const badge = clientBadgeInfo(analysis, item.key);
           return (
             <div className="item" key={item.key || item.label}>
               <span className="text">{item.label}</span>
               <span className={`status-pill ${status.toLowerCase()}`}>{status}</span>
+              {badge.client && (
+                <span className="client-answer-badge">
+                  {badge.stillUnclear ? 'Client answer, still unclear' : 'Client answer'}
+                </span>
+              )}
               {value && value !== 'To be confirmed' && (
                 <span className="meta" style={{ marginLeft: 8, fontSize: '12px', color: '#666' }}>
                   {value}
@@ -151,10 +158,16 @@ export default function ChecklistPanel({ brief, analysis, checklist }) {
         const status = statusFor(key);
         const value = brief && brief[key];
         const text = fieldValueText(value);
+        const badge = clientBadgeInfo(analysis, key);
         return (
           <div className="item" key={key}>
             <span className="text">{FIELD_LABELS[key]}</span>
             <span className={`status-pill ${status.toLowerCase()}`}>{status}</span>
+            {badge.client && (
+              <span className="client-answer-badge">
+                {badge.stillUnclear ? 'Client answer, still unclear' : 'Client answer'}
+              </span>
+            )}
             {text && text !== 'To be confirmed' && (
               <span className="meta" style={{ marginLeft: 8, fontSize: '12px', color: '#666' }}>
                 {text}

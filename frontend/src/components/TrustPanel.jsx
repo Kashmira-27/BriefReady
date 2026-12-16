@@ -1,8 +1,10 @@
 import React from 'react';
 
-export default function TrustPanel({ trustPanel }) {
+export default function TrustPanel({ trustPanel, ai }) {
   if (!trustPanel) return null;
   const { confirmedFields, unclearFields, missingFields, verifiedQuotes, rejectedQuotes, totalExtractedFindings, excludedItems = 0 } = trustPanel;
+  const aiKept = ai && Array.isArray(ai.suggestions) ? ai.suggestions.length : 0;
+  const aiSetAside = ai && typeof ai.setAside === 'number' ? ai.setAside : 0;
 
   return (
     <section className="panel">
@@ -43,6 +45,9 @@ export default function TrustPanel({ trustPanel }) {
         </div>
         <p className="stat-note">Confirmed, Unclear and Missing counts are per checklist field from the server.</p>
       </div>
+      {ai && ai.used && (
+        <p className="ai-trust-line">{`AI suggestions kept: ${aiKept}, set aside: ${aiSetAside}`}</p>
+      )}
     </section>
   );
 }

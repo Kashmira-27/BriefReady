@@ -1,26 +1,42 @@
 import React from 'react';
 
 export default function FindingCard({ item, kind, selected, onSelect }) {
+  const safeItem = item && typeof item === 'object' ? item : {};
+  const isClient = safeItem.source === 'client';
+  const isAi = safeItem.source === 'ai';
   const hasOffsets =
-    typeof item.start === 'number' &&
-    typeof item.end === 'number' &&
-    item.quote;
-  const quote = item.quote ? `"${item.quote}"` : 'Not mentioned';
+    !isClient &&
+    Number.isInteger(safeItem.start) &&
+    Number.isInteger(safeItem.end) &&
+    Boolean(safeItem.quote);
+  const quoteText = safeItem.quote ? String(safeItem.quote) : null;
+  const textValue = safeItem.text ? String(safeItem.text) : null;
   const offsets =
-    typeof item.start === 'number' && typeof item.end === 'number'
-      ? `Characters ${item.start} to ${item.end}`
+    typeof safeItem.start === 'number' && typeof safeItem.end === 'number'
+      ? `Characters ${safeItem.start} to ${safeItem.end}`
       : '';
 
+  const clientAnswer = textValue || quoteText || 'Not mentioned';
+
+  let quote;
+  if (isClient) {
+    quote = clientAnswer;
+  } else {
+    quote = quoteText ? `"${quoteText}"` : 'Not mentioned';
+  }
+
   const handleSelect = () => {
-    if (hasOffsets) onSelect(item, kind);
+    if (hasOffsets) onSelect(safeItem, kind);
   };
 
   const handleKeyDown = (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      if (hasOffsets) onSelect(item, kind);
+      if (hasOffsets) onSelect(safeItem, kind);
     }
   };
+
+  const kindLabel = kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : '';
 
   return (
     <li
@@ -33,13 +49,27 @@ export default function FindingCard({ item, kind, selected, onSelect }) {
       onKeyDown={handleKeyDown}
     >
       <div className="finding-header">
-        <span className={`finding-pill ${kind}`}>{kind.charAt(0).toUpperCase() + kind.slice(1)}</span>
-        {offsets && <span className="finding-range">{offsets}</span>}
+        <span className={`finding-pill ${kind}`}>{kindLabel}</span>
+        {isClient && <span className="finding-pill client-badge">Answered by client</span>}
+        {isAi && <span className="finding-pill ai-badge">AI suggestion</span>}
+        {offsets && !isClient && <span className="finding-range">{offsets}</span>}
       </div>
       <p className="finding-quote">{quote}</p>
-      {!hasOffsets && <p className="finding-nothing">Cannot highlight — no verified quote in the text.</p>}
-      {item.text && item.text !== item.quote && (
-        <p className="finding-range" style={{ fontSize: '12px' }}>{item.text}</p>
+      {isClient ? (
+        <>
+          {quoteText && textValue && quoteText !== textValue && (
+            <p className="finding-range">Answer: {quoteText}</p>
+          )}
+        </>
+      ) : (
+        <>
+          {!hasOffsets && quoteText && !isAi && (
+            <p className="finding-nothing">Cannot highlight — no verified quote in the text.</p>
+          )}
+          {textValue && textValue !== quoteText && (
+            <p className="finding-range" style={{ fontSize: '12px' }}>{textValue}</p>
+          )}
+        </>
       )}
     </li>
   );

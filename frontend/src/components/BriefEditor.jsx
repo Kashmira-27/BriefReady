@@ -1,7 +1,8 @@
 import React, { useCallback } from 'react';
 import CopyButton from './CopyButton';
+import { clientBadgeInfo } from '../lib/clientFlow.js';
 
-export default function BriefEditor({ brief, checklist, onChange }) {
+export default function BriefEditor({ brief, checklist, analysis, onChange, onEdited }) {
   const [edits, setEdits] = React.useState({});
 
   React.useEffect(() => {
@@ -10,7 +11,8 @@ export default function BriefEditor({ brief, checklist, onChange }) {
 
   const handleChange = useCallback((key, value) => {
     setEdits((prev) => ({ ...prev, [key]: value }));
-  }, []);
+    if (typeof onEdited === 'function') onEdited();
+  }, [onEdited]);
 
   const handleBlur = useCallback(
     (key, currentValue) => {
@@ -23,8 +25,9 @@ export default function BriefEditor({ brief, checklist, onChange }) {
       } else {
         onChange(key, str);
       }
+      if (typeof onEdited === 'function') onEdited();
     },
-    [onChange]
+    [onChange, onEdited]
   );
 
   const useChecklist = Array.isArray(checklist) && checklist.length > 0;
@@ -39,7 +42,7 @@ export default function BriefEditor({ brief, checklist, onChange }) {
       ]
     : Object.keys(brief).map((key) => ({
         key,
-        label: FIELD_LABELS[key] || key,
+        label: FIELD_LABELS[key] || key.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase()),
         value: brief[key],
       }));
 
@@ -72,9 +75,18 @@ export default function BriefEditor({ brief, checklist, onChange }) {
         <CopyButton text={briefText} label="Copy brief" />
       </div>
       <p className="note">This draft is a starting point. Unresolved fields read "To be confirmed" — do not present an assumption as a fact.</p>
-      {items.map((item) => (
+      {items.map((item) => {
+        const badge = clientBadgeInfo(analysis, item.key);
+        return (
         <div className="brief-field" key={item.key}>
-          <label className="field-label" htmlFor={`brief-${item.key}`}>{item.label}</label>
+          <div className="brief-field-header">
+            <label className="field-label" htmlFor={`brief-${item.key}`}>{item.label}</label>
+            {badge.client && (
+              <span className="client-answer-badge">
+                {badge.stillUnclear ? 'Client answer, still unclear' : 'Client answer'}
+              </span>
+            )}
+          </div>
           <textarea
             id={`brief-${item.key}`}
             value={displayValueFor(item.key)}
@@ -83,7 +95,8 @@ export default function BriefEditor({ brief, checklist, onChange }) {
             rows={2}
           />
         </div>
-      ))}
+        );
+      })}
     </section>
   );
 }

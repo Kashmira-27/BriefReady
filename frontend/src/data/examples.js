@@ -19,4 +19,20 @@ export const EXAMPLES = [
     label: 'Quick website',
     text: 'Build a modern website quickly.',
   },
+  {
+    label: 'Hindi: website and budget',
+    text: 'हमारा बजट ₹50,000 है और हमें ऑनलाइन ऑर्डर फॉर्म वाली वेबसाइट चाहिए।',
+  },
+  {
+    label: 'Hindi: logo only',
+    text: 'मुझे वेबसाइट नहीं चाहिए, सिर्फ़ लोगो चाहिए।',
+  },
+  {
+    label: 'Marathi: 5 pages',
+    text: 'कृपया १५ मार्चपर्यंत ५ पानांची वेबसाइट बनवा.',
+  },
+  {
+    label: 'Marathi: logo only',
+    text: 'मला वेबसाइट नको, फक्त लोगो हवा आहे.',
+  },
 ];

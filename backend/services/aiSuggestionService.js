@@ -61,7 +61,7 @@ async function getAiResult(originalText, enabled, provider = getAiSuggestions) {
       source: 'ai',
     });
   }
-  return { used: true, status: setAside ? 'invalid' : 'ok', suggestions, setAside };
+  return { used: true, status: 'ok', suggestions, setAside };
 }
 
 module.exports = { getAiResult, MAX_AI_LENGTH, MAX_SUGGESTIONS };

@@ -185,10 +185,11 @@ function buildQuestion(key, accepted, type, statusByField, subject, deliverables
       }
       if (type === 'website') {
         const hasMultiple = deliverables.length > 1;
+        const targetLabel = subject === 'the website' ? '' : ` for ${subject}`;
         if (unclearDesign.length > 0) {
           return `What does ${joinQuoted(unclearDesign)} mean visually for ${subject}, and can you share two or three ${hasMultiple ? 'examples' : 'websites'} whose look you like?`;
         }
-        return `Can you share two or three ${hasMultiple ? 'examples' : 'websites'} whose look you like for ${subject}?`;
+        return `Can you share two or three ${hasMultiple ? 'examples' : 'websites'} whose look you like${targetLabel}?`;
       }
       if (unclearDesign.length > 0) {
         return `What does ${joinQuoted(unclearDesign)} look like for ${subject}, and can you share two or three examples you like?`;
@@ -276,9 +277,10 @@ function generateQuestions(accepted, type, checklist) {
 
     const questionText = buildQuestion(key, accepted, type, statusByField, subject, deliverables, features);
     if (!questionText) continue;
+    const cleanedQuestion = questionText.replace(/\b(logo|website|site|app)\s+(?:for|on)\s+the\s+\1\b/gi, '$1');
 
     questions.push({
-      question: questionText,
+      question: cleanedQuestion,
       field: key,
       priority: order.indexOf(key) + 1,
     });

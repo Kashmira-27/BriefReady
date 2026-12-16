@@ -29,14 +29,16 @@ The API listens on `http://localhost:3001` by default. `npm run dev` starts it w
 | `PORT` | `3001` | HTTP listen port; Render supplies its own value. |
 | `NODE_ENV` | `development` | Enables local Vite CORS convenience only outside production. |
 | `CLIENT_ORIGIN` | Development: `http://localhost:5173`; production: `https://brief-ready-ns5a.vercel.app` | Comma separated exact frontend origins allowed by CORS. Wildcard CORS is rejected in production. Set explicitly in Render if the frontend origin changes. |
-| `RATE_LIMIT_WINDOW_MS` | `900000` | General API rate limit window in milliseconds. |
-| `RATE_LIMIT_MAX` | `300` | General API requests per window and client IP. |
+| `RATE_LIMIT_WINDOW_MS` | `900000` | Rate limit window in milliseconds (15 minutes). |
+| `RATE_LIMIT_ANALYZE_MAX` | `120` | Non-AI `POST /api/analyze` and `POST /api/merge` requests per window per IP. |
+| `RATE_LIMIT_AI_MAX` | `20` | AI-enabled (`useAi: true`) `POST /api/analyze` requests per window per IP. |
+| `RATE_LIMIT_MAX` | `300` | General `/api` safety ceiling per window per IP. |
 | `MAX_REQUEST_TEXT_LENGTH` | `12000` | Maximum request text length for analysis and merge. |
 | `AI_ENABLED` | `false` | Enables the configured Google Gemini suggestion adapter when set to `true`. |
 | `AI_API_KEY` | unset | Google Gemini API key (`x-goog-api-key`). Store only in the backend deployment environment. |
-| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Google Gemini model identifier (also reads `AI_MODEL` if set). |
+| `AI_MODEL` | `gemini-3.5-flash-lite` | Google Gemini model identifier (falls back to `GEMINI_MODEL` if `AI_MODEL` is unset). |
 
-AI requests have a 4,000 character cap and a 12 second provider timeout. An AI request without provider configuration falls back to the rule based response with `ai.status: "unavailable"`.
+AI requests have a 4,000 character cap and a combined 12 second provider timeout across the initial attempt and one transient retry (inside the server's 15 second request timeout), returning JSON `ai.status: "timeout"` instead of a dropped connection. An AI request without provider configuration falls back to the rule based response with `ai.status: "unavailable"`. `/health` is exempt from rate limiting.
 
 ## Start and health check
 
@@ -251,7 +253,7 @@ When `useAi` is `true`, the response keeps all rule-based fields (`analysis`, `c
 }
 ```
 
-AI statuses are `off`, `ok`, `unavailable`, `timeout`, `invalid`, and `too_long`. AI suggestions never enter the checklist or brief. A quote is accepted only if it occurs as a literal substring of the original request. Rejected suggestions increment `setAside`.
+AI statuses are `off`, `ok`, `unavailable`, `timeout`, `invalid`, and `too_long`. Whenever the provider returns valid JSON, `status` is `"ok"` even if unverified or malformed items are counted in `setAside`; `"invalid"` is returned only when the provider output itself cannot be parsed as a valid array. AI suggestions never enter the checklist, brief, readiness, or trust-panel rules counts. A quote is accepted only if it occurs as a literal substring of the original request. Rejected suggestions increment `setAside`.
 
 ### Hindi and Marathi requests
 
@@ -494,7 +496,7 @@ Real captured response (full JSON in [../shared/merge.sample.json](../shared/mer
 }
 ```
 
-Supported types are `option`, `date`, `amount`, `text`, and `unsure`. Option values must match the server's per-field allow list. Dates must parse and be after the current UTC calendar date. Amounts must be positive numbers and are displayed in Indian rupees. Text is run through the rule based analyzer; unrecognized or vague text remains `UNCLEAR`. `company_name` text is treated as the explicit name supplied by the client. `unsure` remains `UNCLEAR`.
+Supported types are `option`, `date`, `amount`, `text`, and `unsure`, enforced per field (`deadline`: `date`, `text`, `unsure`; `budget`: `amount`, `text`, `unsure`; `deliverable`, `design`, `content`, `domain_hosting`, `revisions`: `option`, `text`, `unsure`; all other allowed fields: `text`, `unsure` — violations return 400 `INVALID_ANSWER_TYPE`). Option values must match the server's per-field allow list (`"other"` is rejected with 400 `INVALID_OPTION`; free text must use `type: "text"`). Dates must be strict `YYYY-MM-DD` real calendar dates strictly after the current UTC calendar date (`INVALID_DATE`). Amounts must be strictly positive (`> 0` and `<= 100000000`, `INVALID_AMOUNT`) and are displayed in Indian rupees. Text answers must be non-empty and at most 500 characters (`INVALID_TEXT_ANSWER`), and `answers` arrays allow at most 20 entries (`INVALID_ANSWERS`). Concrete, non-vague, non-hedged `text` answers become `CONFIRMED` (including `pages` with Western digits, Devanagari digits, or number words, and `company_name`), while vague or hedged wording keeps the finding `UNCLEAR`. `unsure` remains `UNCLEAR`.
 
 Client findings use `source: "client"`, quote the submitted answer, and have `start: null` and `end: null`. If an answer differs from a confirmed value in the request, the field stays `UNCLEAR` with text/value `"Conflicting values"`. An empty `answers` array returns the ordinary analysis response. Unknown or inapplicable fields, duplicate answers, invalid values, and malformed request structures return HTTP 400.
 
@@ -526,11 +528,11 @@ server.js
 - `textAnalyzer.js` assembles findings, the checklist, brief, questions, trust counts, and readiness. Only verified rule findings and explicitly validated client answers feed the brief.
 - `mergeService.js` validates each answer and calls the analysis pipeline with field replacements. It has no database calls.
 - `aiProvider.js` is a Google Gemini adapter (`generateContent` with `responseMimeType: "application/json"` and `responseSchema`, retrying transient `5xx`/network failures once while failing fast on `400`/`401`/`403`/`404`/`429`). User text is passed as untrusted JSON data, and the API key stays in server environment variables. `aiSuggestionService.js` validates response structure, limits results to six, verifies literal quotes, and marks accepted suggestions `UNCLEAR` with source `ai`.
-- `server.js` configures Helmet, exact origin CORS, a general rate limit, a stricter analysis route limit, JSON/body limits, Render proxy trust, health checks, and JSON error handling.
+- `server.js` configures Helmet, exact origin CORS, `GET /health` without rate limiting, split per-IP rate limits (`120`/15m for non-AI `/api/analyze` and `/api/merge`, `20`/15m for AI `POST /api/analyze`, `300`/15m `/api` ceiling), JSON/body limits, Render proxy trust (`trust proxy = 1`), and JSON error handling.
 
 ## Security and reliability
 
-The backend validates input before analysis, rejects malformed JSON and oversized bodies, and returns readable error codes without stack traces. It does not log request bodies or API keys. The AI adapter has a 12 second timeout; an AI failure leaves rule based fields, brief, and readiness untouched. Repeated analysis requests are safe because results are not persisted. `app.set('trust proxy', 1)` allows Express rate limiting to use the client IP behind Render's proxy. Production CORS must be configured with the frontend's exact origin; wildcard origins are not accepted in production.
+The backend validates input before analysis, rejects malformed JSON and oversized bodies, and returns readable error codes without stack traces. It does not log request bodies or API keys. The AI adapter enforces a shared 12 second cap across initial attempt + transient retry (within the 15 second server timeout); an AI failure leaves rule based fields, brief, and readiness untouched. Repeated analysis requests are safe because results are not persisted. `app.set('trust proxy', 1)` allows Express rate limiting to use the client IP behind Render's proxy. Production CORS must be configured with the frontend's exact origin; wildcard origins are not accepted in production.
 
 ## Tests
 
@@ -542,7 +544,7 @@ node tests/analysis.test.js
 
 The suite covers S1–S5, R6, R7, quote invariants, English/Hinglish behavior, production CORS allow/deny rules, merge validation/conflicts, mocked AI responses (including Gemini request/response parsing and partial quote rejection) and failures, missing AI configuration, generic internal errors, invalid quotes, repeated requests, route rate limiting, and the team's supplied 60 case Hindi/Marathi acceptance set. The cases are preserved in `tests/data/hindi_marathi_test_sentences.json`. The regression test checks expected language and request type, every required label/field/quote anchor, prohibited confirmations, no-confirmation cases, and that finding offsets slice the exact original text. Optional (`required: false`) expectations are treated as stretch cases.
 
-Latest completed direct test run: **43 passed, 0 failed, 0 skipped** (`npm test` and `node tests/analysis.test.js`). Run `npm run test:gemini` with a local `AI_API_KEY` to test the live Gemini API without exposing secrets.
+Latest completed test run: **53 passed, 0 failed, 0 skipped** (`npm test` and `node tests/analysis.test.js`). Run `npm run test:gemini` with a local `AI_API_KEY` to test the live Gemini API without exposing secrets.
 
 ## Directory structure
 
@@ -565,8 +567,8 @@ shared/                   captured endpoint sample JSON files
 
 ## Deployment notes and known limitations
 
-Render can start the service with `npm start`; it binds to `PORT`. Set `NODE_ENV=production`, `CLIENT_ORIGIN=https://brief-ready-ns5a.vercel.app`, `AI_ENABLED=true`, `AI_API_KEY=<your-gemini-key>`, and `GEMINI_MODEL=gemini-3.5-flash-lite` in Render's environment configuration. Run `npm run test:gemini` locally to verify live Gemini connectivity without exposing your key. The production CORS default uses this exact Vercel origin, and local tests verify allow/deny behavior.
+Render can start the service with `npm start`; it binds to `PORT`. Set `NODE_ENV=production`, `CLIENT_ORIGIN=https://brief-ready-ns5a.vercel.app`, `AI_ENABLED=true`, `AI_API_KEY=<your-gemini-key>`, and `AI_MODEL=gemini-3.5-flash-lite` in Render's environment configuration. Run `npm run test:gemini` locally to verify live Gemini connectivity without exposing your key. The production CORS default uses this exact Vercel origin, and local tests verify allow/deny behavior.
 
-The sample JSON files in `shared/` were captured locally against the Express app (`analyze-en-ai-on.sample.json` used a mocked AI provider). Once deployed to Render with `AI_API_KEY` set, verify `/health`, `/api/analyze` (AI off and on, Hindi and Marathi), and `/api/merge` against the live Render URL and refresh `shared/*.sample.json` from the live responses if needed.
+The sample JSON files in `shared/` were captured locally against the Express controllers (`analyze-en-ai-on.sample.json` used a mocked AI provider and states so inside the file). Once deployed to Render with `AI_API_KEY` set, verify `/health`, `/api/analyze` (AI off and on, Hindi and Marathi), and `/api/merge` against the live Render URL and refresh `shared/*.sample.json` from the live responses if needed.
 
-The Hindi and Marathi logic is a starter rule set, not a general translation system. Dates and wording outside the vocabulary and patterns can be missed; the supplied 60 sentence set is covered by regression checks but does not establish general language accuracy. API rate limiting uses the process's in-memory store, so counters reset on restart and are not shared across multiple Render instances.
+The Hindi and Marathi logic is a starter rule set, not a general translation system, and Roman Marathi vocabulary is intentionally small. Clarification questions remain in English, sarcasm and implied tone are not understood, and wording outside the vocabulary and patterns can be missed; the supplied 60 sentence set is covered by regression checks but does not establish general language accuracy. API rate limiting uses the process's in-memory store, so counters reset on restart and are not shared across multiple Render instances.

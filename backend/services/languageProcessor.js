@@ -1,4 +1,4 @@
-const { normalizeWithMap } = require('../utils/normalizer');
+const { normalizeWithMap, stripZeroWidthWithMap } = require('../utils/normalizer');
 const hindi = require('../data/hindi.json');
 const marathi = require('../data/marathi.json');
 const hinglish = require('../data/hinglish.json');
@@ -78,7 +78,8 @@ function analyzeLocalizedText(text) {
   const source = { ...normalizeWithMap(text), original: text };
   const findings = [];
   const vagueWords = [];
-  const asciiDigits = text.replace(/[०-९]/g, (digit) => String('०१२३४५६७८९'.indexOf(digit)));
+  const zw = stripZeroWidthWithMap(text, { convertDevanagariDigits: true });
+  const asciiDigits = zw.stripped;
 
   for (const term of (devanagari.test(text) ? data.deliverableTerms || [] : [])) {
     const match = includesPhrase(source, term);
@@ -169,8 +170,12 @@ function analyzeLocalizedText(text) {
     const addMatches = (regex, field, category, { subType = null, hedge = false, label = 'CONFIRMED' } = {}) => {
       let match;
       while ((match = regex.exec(asciiDigits)) !== null) {
-        const start = match.index;
-        const end = start + match[0].length;
+        if (match[0].length === 0) {
+          regex.lastIndex += 1;
+          continue;
+        }
+        const start = zw.startMap[match.index];
+        const end = zw.endMap[match.index + match[0].length - 1];
         const after = text.slice(end, Math.min(text.length, end + 20)).trimStart().normalize('NFC');
         const negated = (data.negation || []).some((term) => after.startsWith(term.normalize('NFC')));
         addLocalizedFinding(findings, text, start, end, { field, category, subType, label: negated ? 'EXCLUDED' : hedge && hedgedNear(start, end) ? 'UNCLEAR' : label });
