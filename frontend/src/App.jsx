@@ -6,6 +6,8 @@ import {
   readinessChange,
   clientBadgeInfo,
   buildAppliedBanner,
+  applyBriefEditsToChecklist,
+  computeReadinessFromChecklist,
 } from './lib/clientFlow.js';
 import RequestInput from './components/RequestInput';
 import OriginalPanel from './components/OriginalPanel';
@@ -37,6 +39,7 @@ export default function App() {
   const [clientAskedFields, setClientAskedFields] = useState([]);
   const [appliedBanner, setAppliedBanner] = useState(null);
   const [editedSinceResult, setEditedSinceResult] = useState(false);
+  const [reviewSeq, setReviewSeq] = useState(0);
 
   const controllerRef = useRef(null);
   const timersRef = useRef({});
@@ -138,6 +141,7 @@ export default function App() {
       clearTimeout(timersRef.current.timeout);
       setResult(data);
       setReviewedText(sentText);
+      setReviewSeq((n) => n + 1);
       setOriginalResult(data);
       setBaselineReadiness(data.readiness || null);
       setClientAnswers([]);
@@ -304,17 +308,22 @@ export default function App() {
     return 'Missing';
   };
 
-  const checklistItems = Array.isArray(checklist) ? checklist : [];
+  const hasBriefEdits = Object.keys(briefEdits).length > 0;
+  const effectiveChecklist = hasBriefEdits ? applyBriefEditsToChecklist(checklist, briefEdits) : checklist;
+  const checklistItems = Array.isArray(effectiveChecklist) ? effectiveChecklist : [];
+  const computedReadiness = hasBriefEdits ? computeReadinessFromChecklist(effectiveChecklist) : null;
   const confirmedCount = checklistItems.filter((c) => normalizeStatus(c.status) === 'Confirmed').length;
   const unclearCount = checklistItems.filter((c) => normalizeStatus(c.status) === 'Unclear').length;
   const missingCount = checklistItems.filter((c) => normalizeStatus(c.status) === 'Missing').length;
 
-  const completeFields = readiness?.completeFields ?? confirmedCount;
-  const totalFields = readiness?.totalFields ?? checklistItems.length;
-  const percentage =
-    readiness?.percentage ?? (totalFields ? Math.round((completeFields / totalFields) * 100) : 0);
-  const remainingFields = readiness?.remainingFields ?? unclearCount + missingCount;
+  const completeFields = computedReadiness ? computedReadiness.completeFields : (readiness?.completeFields ?? confirmedCount);
+  const totalFields = computedReadiness ? computedReadiness.totalFields : (readiness?.totalFields ?? checklistItems.length);
+  const percentage = computedReadiness
+    ? computedReadiness.percentage
+    : (readiness?.percentage ?? (totalFields ? Math.round((completeFields / totalFields) * 100) : 0));
+  const remainingFields = computedReadiness ? computedReadiness.remainingFields : (readiness?.remainingFields ?? unclearCount + missingCount);
   const isReady = totalFields > 0 && remainingFields === 0;
+  const isStaleReview = Boolean(hasReview && reviewedText !== null && requestText !== reviewedText);
 
   return (
     <div className="page">
@@ -355,6 +364,14 @@ export default function App() {
         <>
           {hasReview && (
             <>
+              {isStaleReview && (
+                <div className="stale-banner" role="status" aria-live="polite">
+                  <span>You edited the request text. Re-run the review to update the findings and brief.</span>
+                  <button type="button" className="btn small" onClick={handleReview}>
+                    Re-run review
+                  </button>
+                </div>
+              )}
               {appliedBanner && (
                 <p className="client-applied-banner" role="status" aria-live="polite">
                   {appliedBanner}
@@ -412,13 +429,15 @@ export default function App() {
 
                 <div className="fields-row">
                   <BriefEditor brief={resolvedBrief} checklist={checklist} analysis={analysis} onChange={handleBriefChange} onEdited={markEdited} />
-                  <ChecklistPanel brief={resolvedBrief} analysis={analysis} checklist={checklist} />
+                  <ChecklistPanel brief={resolvedBrief} analysis={analysis} checklist={effectiveChecklist} />
                 </div>
 
                 <QuestionsList questions={questions} onEdited={markEdited} />
                 <ClientLink
-                  checklist={checklist}
+                  key={reviewSeq}
+                  checklist={effectiveChecklist}
                   questions={questions}
+                  requestText={reviewedText || requestText}
                   storedAnswers={clientAnswers}
                   editedSinceResult={editedSinceResult}
                   hasClientAnswers={clientAnswers.length > 0}

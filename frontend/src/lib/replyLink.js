@@ -15,9 +15,11 @@ export const ALLOWED_FIELDS = [
 ];
 
 export const ALLOWED_TYPES = ['website', 'logo', 'generic'];
+export const ALLOWED_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP'];
 
 const ALLOWED_FIELDS_SET = new Set(ALLOWED_FIELDS);
 const ALLOWED_TYPES_SET = new Set(ALLOWED_TYPES);
+const ALLOWED_CURRENCIES_SET = new Set(ALLOWED_CURRENCIES);
 const ANSWER_TYPES = new Set(['option', 'date', 'amount', 'text', 'unsure']);
 const MAX_LINK_FIELDS = 12;
 const MAX_LINK_LENGTH = 2000;
@@ -86,7 +88,12 @@ export function encodeLink(input) {
   if (fields.length === 0) {
     throw new Error('At least one valid field is required to create a link.');
   }
-  const json = JSON.stringify({ v: 1, type, fields });
+  const payload = { v: 1, type, fields };
+  if (typeof input.currency === 'string') {
+    const cur = input.currency.trim().toUpperCase();
+    if (ALLOWED_CURRENCIES_SET.has(cur)) payload.currency = cur;
+  }
+  const json = JSON.stringify(payload);
   return `#/reply?d=${encodeBase64Url(json)}`;
 }
 
@@ -129,7 +136,12 @@ export function decodeLink(hash) {
     if (fields.length === 0) {
       return { ok: false, reason: 'The link has no valid questions.' };
     }
-    return { ok: true, type: data.type, fields };
+    const result = { ok: true, type: data.type, fields };
+    if (typeof data.currency === 'string') {
+      const cur = data.currency.trim().toUpperCase();
+      if (ALLOWED_CURRENCIES_SET.has(cur)) result.currency = cur;
+    }
+    return result;
   } catch (err) {
     return { ok: false, reason: err && err.message ? String(err.message) : 'The link is invalid.' };
   }
@@ -198,7 +210,14 @@ export function validateAnswers(answers) {
       if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || value > MAX_AMOUNT) {
         return { ok: false, reason: 'Amount answers must be above zero.' };
       }
-      cleaned.push({ field, type, value });
+      const cleanedAmount = { field, type, value };
+      if (answer.currency !== undefined) {
+        if (typeof answer.currency !== 'string' || !ALLOWED_CURRENCIES_SET.has(answer.currency.trim().toUpperCase())) {
+          return { ok: false, reason: 'Amount currency must be INR, USD, EUR, or GBP.' };
+        }
+        cleanedAmount.currency = answer.currency.trim().toUpperCase();
+      }
+      cleaned.push(cleanedAmount);
     } else if (type === 'unsure') {
       if (value !== undefined && value !== null && typeof value !== 'string') {
         return { ok: false, reason: 'Unsure answers must not have a value.' };

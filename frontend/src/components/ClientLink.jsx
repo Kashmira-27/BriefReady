@@ -3,6 +3,7 @@ import CopyButton from './CopyButton';
 import { encodeLink, decodeReply } from '../lib/replyLink.js';
 import {
   detectRequestType,
+  detectCurrency,
   buildLinkFields,
   combineAnswers,
   answersMatchChecklist,
@@ -12,6 +13,7 @@ import {
 export default function ClientLink({
   checklist,
   questions,
+  requestText = '',
   storedAnswers = [],
   editedSinceResult = false,
   hasClientAnswers = false,
@@ -39,7 +41,10 @@ export default function ClientLink({
   const handleCreateLink = () => {
     setLinkError('');
     try {
-      const hash = encodeLink({ type: detectRequestType(checklist), fields });
+      const detectedCurrency = detectCurrency(requestText);
+      const linkSpec = { type: detectRequestType(checklist), fields };
+      if (detectedCurrency) linkSpec.currency = detectedCurrency;
+      const hash = encodeLink(linkSpec);
       const url = window.location.origin + window.location.pathname + hash;
       setLinkUrl(url);
       setCreatedFields(fields);
@@ -81,6 +86,8 @@ export default function ClientLink({
   const handleApplyReply = () => {
     if (inFlightRef.current) return;
     setApplyMessage('');
+    setConfirmingEdits(false);
+    setPendingAnswers(null);
 
     const decoded = decodeReply(codeBox);
     if (!decoded.ok) {
@@ -180,7 +187,12 @@ export default function ClientLink({
             className="client-link-code"
             rows="4"
             value={codeBox}
-            onChange={(e) => setCodeBox(e.target.value)}
+            onChange={(e) => {
+              setCodeBox(e.target.value);
+              setApplyMessage('');
+              setConfirmingEdits(false);
+              setPendingAnswers(null);
+            }}
             spellCheck="false"
           />
           <button

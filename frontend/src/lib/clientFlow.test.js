@@ -11,6 +11,9 @@ import {
   clientBadgeInfo,
   fieldLabel,
   buildAppliedBanner,
+  detectCurrency,
+  applyBriefEditsToChecklist,
+  computeReadinessFromChecklist,
 } from './clientFlow.js';
 
 function loadSample(name) {
@@ -259,4 +262,29 @@ test('fieldLabel: uses checklist label, falls back to readable label instead of 
   assert.equal(fieldLabel(mergeSample.checklist, 'definition_of_done'), 'Definition of done');
   assert.equal(fieldLabel([], 'definition_of_done'), 'Definition of done');
   assert.equal(fieldLabel([], 'custom_extra_field'), 'Custom extra field');
+});
+
+test('detectCurrency detects EUR, GBP, USD, and INR from brief text', () => {
+  assert.equal(detectCurrency('Budget: €2,500 – €3,000'), 'EUR');
+  assert.equal(detectCurrency('Around £1,200'), 'GBP');
+  assert.equal(detectCurrency('Budget is $1500'), 'USD');
+  assert.equal(detectCurrency('Budget INR 50,000'), 'INR');
+  assert.equal(detectCurrency('No budget stated'), null);
+});
+
+test('applyBriefEditsToChecklist and computeReadinessFromChecklist sync manual edits', () => {
+  const edited = applyBriefEditsToChecklist(aiOffSample.checklist, {
+    pages: '5 pages',
+    deliverable: 'To be confirmed',
+  });
+  const pages = edited.find((c) => c.key === 'pages');
+  const deliverable = edited.find((c) => c.key === 'deliverable');
+  assert.equal(pages.status, 'CONFIRMED');
+  assert.equal(pages.value, '5 pages');
+  assert.equal(deliverable.status, 'MISSING');
+  assert.equal(deliverable.value, 'To be confirmed');
+
+  const readiness = computeReadinessFromChecklist(edited);
+  assert.equal(readiness.totalFields, aiOffSample.checklist.length);
+  assert.equal(readiness.completeFields, edited.filter((c) => c.status === 'CONFIRMED').length);
 });

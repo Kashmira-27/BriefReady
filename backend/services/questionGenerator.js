@@ -176,10 +176,14 @@ function buildQuestion(key, accepted, type, statusByField, subject, deliverables
     case 'features':
       return buildFeatureQuestion(accepted, type, type === 'website' ? webSubject : subject, features);
 
-    case 'design':
+    case 'design': {
+      const confirmedDesign = getConfirmedValues(accepted, 'design');
+      const hasDesignReference = confirmedDesign.some((item) => /(?:https?:\/\/|www\.|\b[a-z0-9-]+\.[a-z]{2,}\b)/i.test(item));
       if (type === 'logo') {
         if (unclearDesign.length > 0) {
-          return `What does ${joinQuoted(unclearDesign)} mean to you? Can you share two or three logos you like, and what you like about them? Any preferred colors or fonts?`;
+          return hasDesignReference
+            ? `What does ${joinQuoted(unclearDesign)} mean visually for the logo? Any preferred colors or fonts?`
+            : `What does ${joinQuoted(unclearDesign)} mean to you? Can you share two or three logos you like, and what you like about them? Any preferred colors or fonts?`;
         }
         return 'Can you share two or three logos you like, and what you like about them? Any preferred colors or fonts?';
       }
@@ -187,14 +191,19 @@ function buildQuestion(key, accepted, type, statusByField, subject, deliverables
         const hasMultiple = deliverables.length > 1;
         const targetLabel = subject === 'the website' ? '' : ` for ${subject}`;
         if (unclearDesign.length > 0) {
-          return `What does ${joinQuoted(unclearDesign)} mean visually for ${subject}, and can you share two or three ${hasMultiple ? 'examples' : 'websites'} whose look you like?`;
+          return hasDesignReference
+            ? `What does ${joinQuoted(unclearDesign)} mean visually for ${subject}?`
+            : `What does ${joinQuoted(unclearDesign)} mean visually for ${subject}, and can you share two or three ${hasMultiple ? 'examples' : 'websites'} whose look you like?`;
         }
         return `Can you share two or three ${hasMultiple ? 'examples' : 'websites'} whose look you like${targetLabel}?`;
       }
       if (unclearDesign.length > 0) {
-        return `What does ${joinQuoted(unclearDesign)} look like for ${subject}, and can you share two or three examples you like?`;
+        return hasDesignReference
+          ? `What does ${joinQuoted(unclearDesign)} look like for ${subject}?`
+          : `What does ${joinQuoted(unclearDesign)} look like for ${subject}, and can you share two or three examples you like?`;
       }
       return `Can you share two or three visual examples or brand references you like for ${subject}?`;
+    }
 
     case 'usage':
       return `Where will ${subject} be used (web, print, packaging, social media, or all of these)?`;

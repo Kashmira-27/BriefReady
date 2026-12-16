@@ -337,3 +337,21 @@ test('encodeReply throws a clear Error for invalid answers', () => {
   assert.throws(() => encodeReply([{ field: 'features', type: 'text', value: 'x'.repeat(501) }]), /Invalid answers/);
   assert.throws(() => encodeReply(null), /Invalid answers/);
 });
+
+test('currency round trip works on links and amount replies while remaining optional', () => {
+  const hash = encodeLink({ type: 'website', fields: ['budget', 'pages'], currency: 'EUR' });
+  assert.deepEqual(decodeLink(hash), {
+    ok: true,
+    type: 'website',
+    fields: ['budget', 'pages'],
+    currency: 'EUR',
+  });
+
+  const code = encodeReply([{ field: 'budget', type: 'amount', value: 2500, currency: 'USD' }]);
+  assert.deepEqual(decodeReply(code), {
+    ok: true,
+    answers: [{ field: 'budget', type: 'amount', value: 2500, currency: 'USD' }],
+  });
+
+  assertReplyFails(`BR1.${b64urlJson({ v: 1, answers: [{ field: 'budget', type: 'amount', value: 100, currency: 'JPY' }] })}`);
+});

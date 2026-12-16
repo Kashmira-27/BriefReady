@@ -1675,3 +1675,92 @@ test('Marathi conflicting deadlines are unclear with no confirmed date', () => {
   assert.equal(result.brief.deadline, 'Conflicting dates: confirm which one');
   assert.ok(result.questions.some((item) => item.field === 'deadline'));
 });
+
+test('Out of scope clauses stay excluded rather than confirmed deliverables or features', () => {
+  const req1 = 'I need a bakery website. Out of scope: mobile app and custom backend.';
+  const res1 = analyzeText(req1);
+  checkQuotes(req1, res1.analysis);
+  assert.equal(res1.unmappedFindings.length, 0);
+  assert.deepEqual(
+    res1.analysis.confirmed.filter((item) => item.field === 'deliverable').map((item) => item.text),
+    ['bakery website']
+  );
+  assert.ok(res1.analysis.excluded.some((item) => /mobile app/i.test(item.text)));
+  assert.ok(res1.analysis.excluded.some((item) => /custom backend/i.test(item.text)));
+  assert.ok(!res1.analysis.confirmed.some((item) => /mobile app|custom backend/i.test(item.text)));
+  assert.ok(Array.isArray(res1.brief.outOfScope));
+
+  const req2 = 'Build a website with a contact form.\nOut of scope:\n- SEO\n- blog\n- custom animations';
+  const res2 = analyzeText(req2);
+  checkQuotes(req2, res2.analysis);
+  assert.equal(res2.unmappedFindings.length, 0);
+  assert.deepEqual(
+    res2.analysis.confirmed.filter((item) => item.field === 'features').map((item) => item.text),
+    ['contact form']
+  );
+  assert.ok(res2.analysis.excluded.some((item) => /seo/i.test(item.text)));
+  assert.ok(res2.analysis.excluded.some((item) => /blog/i.test(item.text)));
+  assert.ok(res2.analysis.excluded.some((item) => /custom animations/i.test(item.text)));
+});
+
+test('en-dash budget ranges, named page lists, design references, domain, and acceptance criteria parse cleanly', () => {
+  const req = [
+    'Build a bakery website.',
+    'Pages: Home, Menu, Contact.',
+    'Clean warm minimal design like tartinebakery.com with warm colors.',
+    'Budget: €2,500 – €3,000.',
+    'Acceptance criteria: live on my domain bakery.com.',
+  ].join('\n');
+  const res = analyzeText(req);
+  checkQuotes(req, res.analysis);
+  assert.equal(res.unmappedFindings.length, 0);
+
+  const byKey = Object.fromEntries(res.checklist.map((c) => [c.key, c]));
+  assert.equal(byKey.budget.status, 'CONFIRMED');
+  assert.equal(res.brief.budget, '€2,500 – €3,000');
+
+  assert.equal(byKey.pages.status, 'CONFIRMED');
+  assert.equal(byKey.pages.value, '3 pages (Home, Menu, Contact)');
+
+  assert.equal(byKey.design.status, 'CONFIRMED');
+  assert.match(byKey.design.value, /tartinebakery\.com/i);
+  assert.match(byKey.design.value, /warm colors/i);
+  assert.equal(byKey.features.status, 'MISSING');
+
+  assert.equal(byKey.definition_of_done.status, 'CONFIRMED');
+  assert.equal(res.brief.definitionOfDone, 'live on my domain bakery.com');
+
+  assert.equal(byKey.domain_hosting.status, 'CONFIRMED');
+  assert.match(byKey.domain_hosting.value, /bakery\.com/i);
+
+  const designQ = res.questions.find((q) => q.field === 'design');
+  assert.equal(designQ, undefined);
+
+  const { generateQuestions } = require('../services/questionGenerator');
+  const qs = generateQuestions(
+    [
+      { label: 'CONFIRMED', field: 'deliverable', text: 'bakery website' },
+      { label: 'CONFIRMED', field: 'design', text: 'like tartinebakery.com' },
+      { label: 'UNCLEAR', field: 'design', quote: 'Clean', text: 'clean' },
+    ],
+    'website',
+    [{ key: 'deliverable', status: 'CONFIRMED' }, { key: 'design', status: 'UNCLEAR' }]
+  );
+  const generatedDesignQ = qs.find((q) => q.field === 'design');
+  assert.ok(generatedDesignQ);
+  assert.doesNotMatch(generatedDesignQ.question, /websites whose look you like/i);
+});
+
+test('mergeAnswers formats USD, EUR, GBP, and INR amounts and rejects unknown currencies', () => {
+  const { mergeAnswers } = require('../services/mergeService');
+  const usd = mergeAnswers('I need a website.', [{ field: 'budget', type: 'amount', value: 2500, currency: 'USD' }]);
+  assert.equal(usd.brief.budget, '$2,500');
+  const eur = mergeAnswers('I need a website.', [{ field: 'budget', type: 'amount', value: 3000, currency: 'EUR' }]);
+  assert.equal(eur.brief.budget, '€3,000');
+  const gbp = mergeAnswers('I need a website.', [{ field: 'budget', type: 'amount', value: 1800, currency: 'GBP' }]);
+  assert.equal(gbp.brief.budget, '£1,800');
+  assert.throws(
+    () => mergeAnswers('I need a website.', [{ field: 'budget', type: 'amount', value: 1000, currency: 'JPY' }]),
+    (err) => err.code === 'INVALID_AMOUNT'
+  );
+});

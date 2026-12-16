@@ -182,3 +182,55 @@ export function buildAppliedBanner({ confirmedCount, totalCount, fromPct, toPct,
     (unclear > 0 ? ` ${unclear} still unclear.` : '')
   );
 }
+
+export function detectCurrency(text) {
+  const value = typeof text === 'string' ? text : '';
+  if (/€|\bEUR\b/i.test(value)) return 'EUR';
+  if (/£|\bGBP\b/i.test(value)) return 'GBP';
+  if (/\$|\bUSD\b/i.test(value)) return 'USD';
+  if (/₹|\bINR\b|\bRs\.?\b|\brupees?\b|रुपये|रुपया/i.test(value)) return 'INR';
+  return null;
+}
+
+export function applyBriefEditsToChecklist(checklist, briefEdits) {
+  const items = checklistItems(checklist);
+  if (!briefEdits || typeof briefEdits !== 'object' || Object.keys(briefEdits).length === 0) {
+    return items;
+  }
+  return items.map((item) => {
+    if (!item || typeof item.key !== 'string' || briefEdits[item.key] === undefined) {
+      return item;
+    }
+    const edited = String(briefEdits[item.key] == null ? '' : briefEdits[item.key]).trim();
+    if (!edited || edited.toLowerCase() === 'to be confirmed') {
+      const prevStatus = String(item.status || '').toUpperCase();
+      return {
+        ...item,
+        status: prevStatus === 'UNCLEAR' ? 'UNCLEAR' : 'MISSING',
+        value: 'To be confirmed',
+      };
+    }
+    if (/^conflicting\s+(?:dates|values)/i.test(edited)) {
+      return { ...item, status: 'UNCLEAR', value: 'To be confirmed' };
+    }
+    return { ...item, status: 'CONFIRMED', value: edited };
+  });
+}
+
+export function computeReadinessFromChecklist(checklist) {
+  const items = checklistItems(checklist);
+  const totalFields = items.length;
+  const completeFields = items.filter((item) => String(item?.status || '').toUpperCase() === 'CONFIRMED').length;
+  const unclearFields = items.filter((item) => String(item?.status || '').toUpperCase() === 'UNCLEAR').length;
+  const missingFields = totalFields - completeFields - unclearFields;
+  const remainingFields = unclearFields + missingFields;
+  const percentage = totalFields ? Math.round((completeFields / totalFields) * 100) : 0;
+  return {
+    completeFields,
+    totalFields,
+    remainingFields,
+    unclearFields,
+    missingFields,
+    percentage,
+  };
+}

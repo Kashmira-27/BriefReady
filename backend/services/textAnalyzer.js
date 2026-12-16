@@ -51,14 +51,15 @@ function exactValueKey(field, item) {
     return null;
   }
   if (field === 'pages') {
-    const range = lower.match(/(\d+)\s*(?:-|to)\s*(\d+)/);
+    const pageSource = asciiDigits(item.text || item.quote || '').toLowerCase();
+    const range = pageSource.match(/(\d+)\s*(?:[-–—−]|to)\s*(\d+)/);
     if (range) return `p:${range[1]}-${range[2]}`;
-    const digit = lower.match(/\d+\+?/);
+    const digit = pageSource.match(/\d+\+?/);
     if (digit) return `p:${digit[0]}`;
-    if (/\bsingle\b/.test(lower)) return 'p:1';
-    if (/\bmulti\b/.test(lower)) return 'p:multi';
+    if (/\bsingle\b/.test(pageSource)) return 'p:1';
+    if (/\bmulti\b/.test(pageSource)) return 'p:multi';
     for (const [word, num] of Object.entries(PAGE_NUMBER_WORDS)) {
-      const found = /^[a-z]+$/.test(word) ? new RegExp(`\\b${word}\\b`).test(lower) : lower.includes(word);
+      const found = /^[a-z]+$/.test(word) ? new RegExp(`\\b${word}\\b`).test(pageSource) : pageSource.includes(word);
       if (found) return `p:${num}`;
     }
     return null;
@@ -79,7 +80,7 @@ function exactValueKey(field, item) {
     else if (/₹|\binr\b|\brs\.?\b|rupees?|रुपये|रुपया/.test(lower)) currency = 'INR';
     if (matches.length > 1) {
       const between = lower.slice(matches[0].index + matches[0][0].length, matches[1].index);
-      if (/^\s*(?:-|to)\s*(?:[$₹€£]|usd|inr|eur|gbp|rs\.?)?\s*$/.test(between)) {
+      if (/^\s*(?:[-–—−]|to)\s*(?:[$₹€£]|usd|inr|eur|gbp|rs\.?)?\s*$/.test(between)) {
         return `b:${currency}:${amountOf(matches[0])}-${amountOf(matches[1])}`;
       }
     }
@@ -177,7 +178,7 @@ function analyzeText(originalText, { additionalFindings = [], replaceFields = []
   // Safety net: report any Confirmed or Unclear finding that does not map to a checklist field
   const fieldSet = new Set(fields);
   const unmappedFindings = accepted
-    .filter((item) => item.label !== 'MISSING' && (!item.field || !fieldSet.has(item.field)))
+    .filter((item) => (item.label === 'CONFIRMED' || item.label === 'UNCLEAR') && (!item.field || !fieldSet.has(item.field)))
     .map((item) => ({
       label: item.label,
       category: item.category,

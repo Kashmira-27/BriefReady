@@ -4,7 +4,7 @@ import { decodeLink, encodeReply, validateAnswers } from '../lib/replyLink.js';
 
 const FIELD_CONFIG = {
   deadline: { question: 'When do you need it by?', kind: 'date' },
-  budget: { question: 'What is your budget in rupees (₹)?', kind: 'amount' },
+  budget: { question: 'What is your budget?', kind: 'amount' },
   pages: { question: 'How many pages do you need?', kind: 'pages' },
   features: { question: 'What should it be able to do?', kind: 'textarea' },
   content: {
@@ -62,8 +62,15 @@ const FIELD_CONFIG = {
   concepts: { question: 'How many design options would you like to see?', kind: 'concepts' },
 };
 
-function emptyCardState() {
-  return { value: '', optionValue: '', otherText: '', checkedValues: [], unsure: false };
+const CURRENCY_OPTIONS = [
+  { code: 'INR', label: '₹ (INR)' },
+  { code: 'USD', label: '$ (USD)' },
+  { code: 'EUR', label: '€ (EUR)' },
+  { code: 'GBP', label: '£ (GBP)' },
+];
+
+function emptyCardState(defaultCurrency = 'INR') {
+  return { value: '', optionValue: '', otherText: '', checkedValues: [], currency: defaultCurrency, unsure: false };
 }
 
 function pad2(n) {
@@ -78,8 +85,8 @@ function normalizeTextValue(value) {
   return typeof value === 'string' ? value.replace(/[\r\n\t]+/g, ' ').trim() : value;
 }
 
-function deriveAnswer(field, config, state, tomorrow) {
-  const safeState = state || emptyCardState();
+function deriveAnswer(field, config, state, tomorrow, defaultCurrency = 'INR') {
+  const safeState = state || emptyCardState(defaultCurrency);
   if (safeState.unsure) {
     return { attempted: true, valid: true, answer: { field, type: 'unsure', value: '' } };
   }
@@ -98,7 +105,11 @@ function deriveAnswer(field, config, state, tomorrow) {
   if (config.kind === 'amount') {
     if (rawValue.trim() === '') return { attempted: false, valid: false };
     const amount = Number(rawValue);
-    const result = validateAnswers([{ field, type: 'amount', value: amount }]);
+    const currency = safeState.currency || defaultCurrency;
+    const payload = currency && currency !== 'INR'
+      ? { field, type: 'amount', value: amount, currency }
+      : { field, type: 'amount', value: amount };
+    const result = validateAnswers([payload]);
     if (result.ok) return { attempted: true, valid: true, answer: result.answers[0] };
     return { attempted: true, valid: false, error: 'Please enter an amount above zero.' };
   }
@@ -157,10 +168,11 @@ function deriveAnswer(field, config, state, tomorrow) {
 export default function ClientReply() {
   const decoded = decodeLink(window.location.hash);
   const fields = decoded.ok ? decoded.fields : [];
+  const defaultCurrency = decoded.ok && decoded.currency ? decoded.currency : 'INR';
 
   const [cardState, setCardState] = useState(() => {
     const initial = {};
-    for (const field of fields) initial[field] = emptyCardState();
+    for (const field of fields) initial[field] = emptyCardState(defaultCurrency);
     return initial;
   });
   const [code, setCode] = useState('');
@@ -181,8 +193,8 @@ export default function ClientReply() {
 
   const derived = fields.map((field) => {
     const config = FIELD_CONFIG[field];
-    const state = cardState[field] || emptyCardState();
-    const result = config ? deriveAnswer(field, config, state, tomorrow) : { attempted: false, valid: false };
+    const state = cardState[field] || emptyCardState(defaultCurrency);
+    const result = config ? deriveAnswer(field, config, state, tomorrow, defaultCurrency) : { attempted: false, valid: false };
     return { field, config, state, ...result };
   });
 
@@ -347,17 +359,31 @@ export default function ClientReply() {
         />
       );
     } else if (config.kind === 'amount') {
+      const selectedCurrency = state.currency || defaultCurrency;
       control = (
-        <input
-          id={inputId}
-          className="client-input"
-          type="number"
-          min="1"
-          step="any"
-          inputMode="decimal"
-          value={state.value}
-          onChange={(e) => updateCard(field, { value: e.target.value, unsure: false })}
-        />
+        <div className="client-amount-row">
+          <select
+            id={`${field}-currency`}
+            className="client-currency-select"
+            aria-label="Budget currency"
+            value={selectedCurrency}
+            onChange={(e) => updateCard(field, { currency: e.target.value, unsure: false })}
+          >
+            {CURRENCY_OPTIONS.map((opt) => (
+              <option key={opt.code} value={opt.code}>{opt.label}</option>
+            ))}
+          </select>
+          <input
+            id={inputId}
+            className="client-input"
+            type="number"
+            min="1"
+            step="any"
+            inputMode="decimal"
+            value={state.value}
+            onChange={(e) => updateCard(field, { value: e.target.value, unsure: false })}
+          />
+        </div>
       );
     } else if (config.kind === 'pages' || config.kind === 'concepts') {
       control = (

@@ -1207,6 +1207,49 @@ mark,
   overflow-wrap: anywhere;
 }
 
+.stale-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  background: var(--unclear-bg);
+  border: 1px solid var(--unclear);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  margin: 0 0 16px 0;
+}
+
+.client-amount-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.client-amount-row .client-input {
+  margin-bottom: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.client-currency-select {
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 15px;
+  font-weight: 600;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: inherit;
+  flex-shrink: 0;
+}
+
 .client-answer-badge {
   display: inline-block;
   font-size: 12px;

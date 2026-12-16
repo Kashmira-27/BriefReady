@@ -205,7 +205,43 @@ function trimDeliverablePhrase(phrase) {
   return trimmed.trim();
 }
 
+function findOutOfScopePrefix(text, start) {
+  const lineStart = Math.max(0, text.lastIndexOf('\n', start - 1) + 1);
+  const sentenceStart = Math.max(
+    lineStart,
+    text.lastIndexOf('.', start - 1) + 1,
+    text.lastIndexOf(';', start - 1) + 1,
+    text.lastIndexOf('!', start - 1) + 1,
+    text.lastIndexOf('?', start - 1) + 1
+  );
+  const sentencePrefix = text.slice(sentenceStart, start);
+  const inlineMatch = sentencePrefix.match(/^\s*(?:out\s+of\s+scope|not\s+in\s+scope|outside\s+(?:the\s+)?scope|exclud(?:ed|ing|e)|exclusions?)\s*[:=-]\s*/i);
+  if (inlineMatch) {
+    const leadingWs = inlineMatch[0].match(/^\s*/)[0].length;
+    return { quoteStart: sentenceStart + leadingWs, kind: 'inline' };
+  }
+  const currentLine = text.slice(lineStart, start);
+  if (/^\s*(?:[-*•]|\d+[.)])\s+/.test(currentLine) && lineStart > 0) {
+    let scanEnd = lineStart - 1;
+    while (scanEnd > 0) {
+      const prevLineStart = Math.max(0, text.lastIndexOf('\n', scanEnd - 1) + 1);
+      const prevLine = text.slice(prevLineStart, scanEnd).trim();
+      if (!prevLine) {
+        scanEnd = prevLineStart - 1;
+        continue;
+      }
+      if (/^(?:out\s+of\s+scope|not\s+in\s+scope|outside\s+(?:the\s+)?scope|exclusions?)\s*[:=-]?\s*$/i.test(prevLine)) {
+        return { quoteStart: lineStart + currentLine.search(/\S/), kind: 'bullet' };
+      }
+      if (!/^(?:[-*•]|\d+[.)])\s+/.test(prevLine)) break;
+      scanEnd = prevLineStart - 1;
+    }
+  }
+  return null;
+}
+
 function isNegatedBefore(text, start) {
+  if (findOutOfScopePrefix(text, start)) return true;
   const lineStart = Math.max(0, text.lastIndexOf('\n', start - 1) + 1);
   const clauseStart = Math.max(
     lineStart,
@@ -267,6 +303,16 @@ function isAbsenceStatement(text, start, end) {
 }
 
 function excludedFinding(text, start, end, category, field) {
+  const outOfScope = findOutOfScopePrefix(text, start);
+  if (outOfScope) {
+    const quote = text.slice(outOfScope.quoteStart, end).trim();
+    if (!quote) return null;
+    return {
+      label: 'EXCLUDED', text: text.slice(start, end), quote,
+      start: outOfScope.quoteStart, end: outOfScope.quoteStart + quote.length,
+      category, subType: null, field, source: 'rules', verified: false,
+    };
+  }
   const clauseStart = Math.max(
     text.lastIndexOf('.', start - 1),
     text.lastIndexOf(',', start - 1),
@@ -517,8 +563,8 @@ function extractPages(text, fields) {
   const findings = [];
   const normalized = normalizeApostrophes(text);
 
-  // "5 to 7 pages", "5-7 pages"
-  for (const m of findAll(normalized, /\b\d+\s*(?:-|to)\s*\d+\s*-?\s*pages?\b/gi)) {
+  // "5 to 7 pages", "5-7 pages", "5 – 7 pages"
+  for (const m of findAll(normalized, /\b\d+\s*(?:[-–—−]|to)\s*\d+\s*-?\s*pages?\b/gi)) {
     const quote = text.slice(m.start, m.end);
     addFindingIfNonOverlapping(findings, {
       label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
@@ -558,12 +604,40 @@ function extractPages(text, fields) {
     }
   }
 
-  // "Pages: 5", "Total pages: 4", "Number of pages: 6"
-  for (const m of findAll(normalized, /\b(?:number\s+of\s+pages|total\s+pages|pages)\s*[:=-]\s*(?:\d+\s*(?:-|to)\s*\d+|\d+)\b/gi)) {
+  // "Pages: 5", "Total pages: 4", "Number of pages: 6", "Pages: 5 – 7"
+  for (const m of findAll(normalized, /\b(?:number\s+of\s+pages|total\s+pages|pages)\s*[:=-]\s*(?:\d+\s*(?:[-–—−]|to)\s*\d+|\d+)\b/gi)) {
     if (isNegatedBefore(normalized, m.start)) continue;
     const quote = text.slice(m.start, m.end);
     addFindingIfNonOverlapping(findings, {
       label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
+      category: 'pages', subType: 'pages', field: 'pages', source: 'rules', verified: false,
+    });
+  }
+
+  // Named page lists: "Pages: Home, Menu, Contact" or "Pages needed: Home, About, Contact"
+  const namedPagesRe = /\b(?:number\s+of\s+pages|total\s+pages|pages(?:\s+needed|\s+required)?|key\s+pages|site\s+pages)\s*[:=-]\s*([^\n.!?;]{2,180})/gi;
+  for (const m of findAll(normalized, namedPagesRe)) {
+    if (isNegatedBefore(normalized, m.start) || overlapsAny(findings, m.start, m.end)) continue;
+    const rawList = m.match[1].trim();
+    if (!rawList) continue;
+    if (/^(?:tbd|n\/a|na|unknown|not\s+(?:sure|decided|set|fixed)|flexible|open|none)$/i.test(rawList)) {
+      const quote = text.slice(m.start, m.end);
+      addFindingIfNonOverlapping(findings, {
+        label: 'UNCLEAR', text: `Pages need confirmation: ${quote}`, quote, start: m.start, end: m.end,
+        category: 'pages', subType: 'pages', field: 'pages', source: 'rules', verified: false,
+      });
+      continue;
+    }
+    const items = rawList
+      .split(/\s*(?:,|&|\/|\band\b)\s*/i)
+      .map((item) => item.trim())
+      .filter((item) => item.length >= 2 && wordsCount(item) <= 4);
+    if (items.length === 0 || items.every((item) => /^\d+$/.test(item))) continue;
+    const quote = text.slice(m.start, m.start + m.quote.trimEnd().length);
+    addFindingIfNonOverlapping(findings, {
+      label: 'CONFIRMED',
+      text: `${items.length} ${items.length === 1 ? 'page' : 'pages'} (${items.join(', ')})`,
+      quote, start: m.start, end: m.start + quote.length,
       category: 'pages', subType: 'pages', field: 'pages', source: 'rules', verified: false,
     });
   }
@@ -586,7 +660,7 @@ function isNonFeatureChunk(chunk, text, start, end, reservedSpans) {
   if (/^(?:by|before|until|till|on|in|within|after|for)\s+/i.test(lower)) return true;
   if (/^(?:maybe(?:\s+not)?|perhaps|possibly|or\s+not|not\s+sure|unsure|shayad|kadachit|kadhachit|pata\s+nahi|ho\s+sakta\s+hai)$/i.test(lower)) return true;
   if (/\b(?:maybe\s+not|pata\s+nahi|ho\s+sakta\s+hai)\b/i.test(lower)) return true;
-  if (/\b(?:chahiye|banana|look|feel|design)\b/i.test(lower)) return true;
+  if (/\b(?:chahiye|banana|look|feel|design|colou?rs?|palette|fonts?|typography|aesthetic)\b/i.test(lower)) return true;
   if (overlapsAny(reservedSpans, start, end)) return true;
   return false;
 }
@@ -717,9 +791,11 @@ function extractFeatures(text, reservedSpans = []) {
     }
   }
 
-  // 4. Bulleted feature lists after "Features:", "Requirements:", "Scope:"
+  // 4. Bulleted feature lists after "Features:", "Requirements:", "Scope:" (never "Out of scope:")
   const bulletHeaderRe = /\b(?:features|requirements|scope|functionality)\s*:\s*\n((?:\s*(?:[-*•]|\d+[.)])\s+[^\n]+\n?){1,15})/gi;
   for (const m of findAll(normalized, bulletHeaderRe)) {
+    const beforeHeader = normalized.slice(Math.max(0, m.start - 20), m.start);
+    if (/\b(?:out\s+of|not\s+in|outside(?:\s+the)?)\s+$/i.test(beforeHeader)) continue;
     const block = m.match[1];
     const blockOffset = m.start + m.quote.indexOf(block);
     const lineRe = /(?:^|\n)\s*(?:[-*•]|\d+[.)])\s+([^\n]+)/g;
@@ -1017,7 +1093,7 @@ function extractBudget(text) {
   const normalized = normalizeApostrophes(text);
 
   // 1. Currency codes before number: "INR 50,000", "USD 1500", "Rs. 25,000", "Rs 8000"
-  const currencyRe = /\b(?:INR|USD|EUR|GBP|CAD|AUD|Rs\.?)\s?\d+(?:,\d+)*(?:\.\d{1,2})?(?:\s?(?:k|lakh|lakhs))?(?:\s?(?:-|to)\s?(?:INR|USD|EUR|GBP|CAD|AUD|Rs\.?)?\s?\d+(?:,\d+)*(?:\.\d{1,2})?(?:\s?(?:k|lakh|lakhs))?)?\b/gi;
+  const currencyRe = /\b(?:INR|USD|EUR|GBP|CAD|AUD|Rs\.?)\s?\d+(?:,\d+)*(?:\.\d{1,2})?(?:\s?(?:k|lakh|lakhs))?(?:\s?(?:[-–—−]|to)\s?(?:INR|USD|EUR|GBP|CAD|AUD|Rs\.?)?\s?\d+(?:,\d+)*(?:\.\d{1,2})?(?:\s?(?:k|lakh|lakhs))?)?\b/gi;
   for (const m of findAll(normalized, currencyRe)) {
     if (isNegatedBefore(normalized, m.start)) continue;
     const quote = text.slice(m.start, m.end);
@@ -1027,8 +1103,8 @@ function extractBudget(text) {
     });
   }
 
-  // 2. Currency symbols before number (NO \b before symbol so "$2000" and "₹50,000" match!): "$2000", "₹50,000", "$1,000 - $2,000"
-  const symbolRe = /(?:[$₹€£])\s?\d+(?:,\d+)*(?:\.\d{1,2})?(?:\s?(?:k|K|M|lakh|lakhs|cr|crore))?(?:\s?(?:-|to)\s?(?:[$₹€£])?\s?\d+(?:,\d+)*(?:\.\d{1,2})?(?:\s?(?:k|K|M|lakh|lakhs))?)?/g;
+  // 2. Currency symbols before number (NO \b before symbol so "$2000" and "₹50,000" match!): "$2000", "₹50,000", "$1,000 - $2,000", "€2,500 – €3,000"
+  const symbolRe = /(?:[$₹€£])\s?\d+(?:,\d+)*(?:\.\d{1,2})?(?:\s?(?:k|K|M|lakh|lakhs|cr|crore))?(?:\s?(?:[-–—−]|to)\s?(?:[$₹€£])?\s?\d+(?:,\d+)*(?:\.\d{1,2})?(?:\s?(?:k|K|M|lakh|lakhs))?)?/g;
   for (const m of findAll(normalized, symbolRe)) {
     if (isNegatedBefore(normalized, m.start)) continue;
     const quote = text.slice(m.start, m.end);
@@ -1038,8 +1114,8 @@ function extractBudget(text) {
     });
   }
 
-  // 3. Number followed by currency/unit: "50000 INR", "20k USD", "2 lakhs", "500 dollars"
-  const suffixRe = /\b\d+(?:,\d+)*(?:\.\d{1,2})?\s?(?:k\s+(?:INR|USD|EUR|GBP|CAD|AUD|rupees?|dollars?)|lakh|lakhs|INR|USD|EUR|GBP|CAD|AUD|dollars?|rupees?)\b/gi;
+  // 3. Number followed by currency/unit: "50000 INR", "20k USD", "2 lakhs", "500 dollars", "2,500 - 3,000 EUR"
+  const suffixRe = /\b\d+(?:,\d+)*(?:\.\d{1,2})?(?:\s?(?:[-–—−]|to)\s?\d+(?:,\d+)*(?:\.\d{1,2})?)?\s?(?:k\s+(?:INR|USD|EUR|GBP|CAD|AUD|rupees?|dollars?)|lakh|lakhs|INR|USD|EUR|GBP|CAD|AUD|dollars?|rupees?)\b/gi;
   for (const m of findAll(normalized, suffixRe)) {
     if (isNegatedBefore(normalized, m.start)) continue;
     const quote = text.slice(m.start, m.end);
@@ -1050,7 +1126,7 @@ function extractBudget(text) {
   }
 
   // 4. "budget is 30k", "budget 1.5L", "budget around 40-50k" (ignore non-money units like "budget 2 weeks" or "cost of 1 item")
-  const budgetWordRe = /\b(?:budget|price|cost)\s*(?:is|of|:)?\s*(?:around|about|approx\.?|under|up\s+to|max)?\s*(\d+(?:,\d+)*(?:\.\d{1,2})?\s?[kl]|\d+(?:,\d+)*(?:\.\d{1,2})?)(?:\s?(?:-|to)\s?\d+(?:,\d+)*(?:\.\d{1,2})?\s?[kl]?)?(?!\s*(?:days?|weeks?|months?|years?|pages?|items?|products?|users?|people|mistakes?|revisions?|rounds?|concepts?|stars?|%))\b/gi;
+  const budgetWordRe = /\b(?:budget|price|cost)\s*(?:is|of|:)?\s*(?:around|about|approx\.?|under|up\s+to|max)?\s*(\d+(?:,\d+)*(?:\.\d{1,2})?\s?[kl]|\d+(?:,\d+)*(?:\.\d{1,2})?)(?:\s?(?:[-–—−]|to)\s?\d+(?:,\d+)*(?:\.\d{1,2})?\s?[kl]?)?(?!\s*(?:days?|weeks?|months?|years?|pages?|items?|products?|users?|people|mistakes?|revisions?|rounds?|concepts?|stars?|%))\b/gi;
   for (const m of findAll(normalized, budgetWordRe)) {
     if (isNegatedBefore(normalized, m.start) || overlapsAny(findings, m.start, m.end)) continue;
     const numToken = m.match[1].replace(/,/g, '').toLowerCase();
@@ -1121,19 +1197,37 @@ function extractDefinitionOfDone(text, fields) {
   const findings = [];
   const normalized = normalizeApostrophes(text);
 
+  // "Acceptance criteria: live on my domain bakery.com" / "Definition of done: ..."
+  const headerValueRe = /\b(?:definition\s+of\s+done|acceptance\s+criteria|success\s+criteria)\s*[:=-]\s*((?:[^\n.!?;]|\.(?=[a-z0-9])){3,180})/gi;
+  for (const m of findAll(normalized, headerValueRe)) {
+    const captured = m.match[1].trim();
+    if (!captured || /^(?:tbd|n\/a|na|unknown|not\s+(?:sure|decided)|none)$/i.test(captured)) continue;
+    const offset = m.quote.indexOf(m.match[1]);
+    if (offset < 0) continue;
+    const start = m.start + offset;
+    const end = start + captured.length;
+    const quote = text.slice(start, end);
+    addFindingIfNonOverlapping(findings, {
+      label: 'CONFIRMED', text: quote, quote, start, end,
+      category: 'definition_of_done', subType: 'definition_of_done', field: 'definition_of_done', source: 'rules', verified: false,
+    });
+  }
+
   for (const m of findAll(normalized, /\b(?:definition of done|acceptance criteria|success criteria)\b/gi)) {
+    const after = normalized.slice(m.end);
+    if (/^\s*[:=-]\s*\S/.test(after)) continue;
     const quote = text.slice(m.start, m.end);
-    findings.push({
+    addFindingIfNonOverlapping(findings, {
       label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
       category: 'definition_of_done', subType: 'definition_of_done', field: 'definition_of_done', source: 'rules', verified: false,
     });
   }
 
-  for (const m of findAll(normalized, /\b(?:success\s+means|done\s+when|ready\s+when|complete\s+when|launch\s+ready\s+when|goal\s+is)\s+[^.!?\n]+/gi)) {
+  for (const m of findAll(normalized, /\b(?:success\s+means|done\s+when|ready\s+when|complete\s+when|launch\s+ready\s+when|goal\s+is)\s+(?:[^\n.!?;]|\.(?=[a-z0-9]))+/gi)) {
     if (overlapsAny(findings, m.start, m.end)) continue;
-    const quote = text.slice(m.start, m.end);
+    const quote = text.slice(m.start, m.end).trim();
     findings.push({
-      label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
+      label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.start + quote.length,
       category: 'definition_of_done', subType: 'definition_of_done', field: 'definition_of_done', source: 'rules', verified: false,
     });
   }
@@ -1151,6 +1245,15 @@ function extractDomainHosting(text, fields) {
     const quote = text.slice(m.start, m.end);
     addFindingIfNonOverlapping(findings, {
       label: 'UNCLEAR', text: `Domain/hosting needs confirmation: ${quote}`, quote, start: m.start, end: m.end,
+      category: 'domain_hosting', subType: null, field: 'domain_hosting', source: 'rules', verified: false,
+    });
+  }
+
+  for (const m of findAll(normalized, /\b(?:(?:my|our|the)\s+)?domain(?:\s+name)?(?:\s*(?:is|:)\s*|\s+)(?:[a-z0-9-]+\.)+[a-z]{2,}\b/gi)) {
+    if (overlapsAny(findings, m.start, m.end)) continue;
+    const quote = text.slice(m.start, m.end);
+    addFindingIfNonOverlapping(findings, {
+      label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
       category: 'domain_hosting', subType: null, field: 'domain_hosting', source: 'rules', verified: false,
     });
   }
@@ -1408,13 +1511,14 @@ function extractStyle(text, type) {
   const concreteDesignPatterns = [
     /#[0-9a-f]{3,6}\b/gi,
     /\b(?:dark\s+mode|light\s+mode|dark\s+theme|light\s+theme|material\s+design|flat\s+design)\b/gi,
-    /\b(?:blue|red|green|black|white|gold|purple|orange|pink|navy|yellow|teal|pastel|earth\s+tones?)(?:\s+(?:and|&|,)\s+(?:blue|red|green|black|white|gold|purple|orange|pink|navy|yellow|teal|grey|gray|cream|beige))*\s+(?:colou?rs?|palette|theme|scheme)\b/gi,
+    /\b(?:blue|red|green|black|white|gold|purple|orange|pink|navy|yellow|teal|pastel|warm|cool|neutral|monochrome|vibrant|muted|earth\s+tones?)(?:\s+(?:and|&|,)\s+(?:blue|red|green|black|white|gold|purple|orange|pink|navy|yellow|teal|grey|gray|cream|beige|warm|cool|neutral))*\s+(?:colou?rs?|palette|theme|scheme|tones?)\b/gi,
     /\b(?:follow\s+(?:our|the)\s+brand\s+guidelines|match\s+(?:our|the)\s+existing\s+brand|already\s+have\s+figma(?:\s+(?:designs?|files?))?|figma\s+(?:designs?|files?))\b/gi,
+    /\b(?:like|similar\s+to|inspired\s+by|reference(?:s|\s+sites?)?(?:\s*(?:is|are|:))?|inspiration(?:\s*(?:is|:))?)\s+(?:https?:\/\/[^\s,;]+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s,;]*)?)/gi,
     /\bhttps?:\/\/[^\s,]+/gi,
   ];
   for (const re of concreteDesignPatterns) {
     for (const m of findAll(normalized, re)) {
-      if (isHedgedFeature(normalized, m.start, m.end)) continue;
+      if (isNegatedFeature(normalized, m.start, m.end) || isHedgedFeature(normalized, m.start, m.end)) continue;
       const quote = text.slice(m.start, m.end);
       addFindingIfNonOverlapping(findings, {
         label: 'CONFIRMED', text: quote, quote, start: m.start, end: m.end,
@@ -1431,6 +1535,7 @@ function extractStyle(text, type) {
     const word = v.word.toLowerCase();
     // Skip time words - they are handled by extractVagueDeadline
     if (DEADLINE_VAGUE_WORDS.has(word)) continue;
+    if (isNegatedBefore(vagueSource, v.start)) continue;
     // Skip "premium" when describing physical goods/clothing rather than visual design
     if (word === 'premium' && /^\s+(?:designer\s+)?(?:clothing|apparel|fashion|food|coffee|tea|fabric|quality|products?|goods|ingredients|service|tier|plan|membership)\b/i.test(normalized.slice(v.end))) {
       continue;
@@ -1442,6 +1547,64 @@ function extractStyle(text, type) {
       label: 'UNCLEAR', text: word, quote, start: v.start, end: v.end,
       category: 'vague', subType: null, field: 'design', source: 'rules', verified: false,
     });
+  }
+
+  return findings;
+}
+
+function extractOutOfScope(text, existingExcluded = []) {
+  const findings = [];
+  const normalized = normalizeApostrophes(text);
+
+  const addSegment = (rawSeg, absStart, absEnd) => {
+    const cleaned = rawSeg.trim();
+    if (!cleaned || /^(?:none|nothing|n\/a|na|tbd)$/i.test(cleaned)) return;
+    if (overlapsAny(existingExcluded, absStart, absEnd) || overlapsAny(findings, absStart, absEnd)) return;
+    const quote = text.slice(absStart, absEnd);
+    findings.push({
+      label: 'EXCLUDED', text: quote, quote, start: absStart, end: absEnd,
+      category: 'out_of_scope', subType: null, field: null, source: 'rules', verified: false,
+    });
+  };
+
+  const inlineRe = /(?:^|\n|[.!?;]\s*)\s*(?:out\s+of\s+scope|not\s+in\s+scope|outside\s+(?:the\s+)?scope|exclusions?)\s*[:=-]\s*([^\n.!?;]{2,250})/gi;
+  for (const m of findAll(normalized, inlineRe)) {
+    const body = m.match[1];
+    const bodyOffset = m.start + m.quote.indexOf(body);
+    const delimRe = /\s*(?:,|&|\band\b)\s*/gi;
+    let cursor = 0;
+    let dm;
+    delimRe.lastIndex = 0;
+    const segs = [];
+    while ((dm = delimRe.exec(body)) !== null) {
+      if (dm.index > cursor) segs.push({ raw: body.slice(cursor, dm.index), relStart: cursor });
+      cursor = dm.index + dm[0].length;
+    }
+    if (cursor < body.length) segs.push({ raw: body.slice(cursor), relStart: cursor });
+    for (const seg of segs) {
+      const lead = seg.raw.match(/^\s*/)[0].length;
+      const trail = seg.raw.match(/\s*$/)[0].length;
+      const absStart = bodyOffset + seg.relStart + lead;
+      const absEnd = bodyOffset + seg.relStart + seg.raw.length - trail;
+      if (absEnd > absStart) addSegment(seg.raw, absStart, absEnd);
+    }
+  }
+
+  const bulletRe = /(?:^|\n)\s*(?:out\s+of\s+scope|not\s+in\s+scope|outside\s+(?:the\s+)?scope|exclusions?)\s*[:=-]?\s*\n((?:\s*(?:[-*•]|\d+[.)])\s+[^\n]+\n?){1,15})/gi;
+  for (const m of findAll(normalized, bulletRe)) {
+    const block = m.match[1];
+    const blockOffset = m.start + m.quote.indexOf(block);
+    const lineRe = /(?:^|\n)\s*(?:[-*•]|\d+[.)])\s+([^\n]+)/g;
+    let lm;
+    lineRe.lastIndex = 0;
+    while ((lm = lineRe.exec(block)) !== null) {
+      const itemText = lm[1].trim();
+      const itemOffset = lm[0].indexOf(lm[1]);
+      if (!itemText || itemOffset < 0) continue;
+      const absStart = blockOffset + lm.index + itemOffset;
+      const absEnd = absStart + itemText.length;
+      addSegment(itemText, absStart, absEnd);
+    }
   }
 
   return findings;
@@ -1511,6 +1674,8 @@ function classifyRequest(text) {
   ];
   const features = type === 'problem' ? [] : extractFeatures(maskedCore, reservedForFeatures);
   const informalFeatures = type === 'problem' ? [] : extractInformalFeatures(maskedCore, features);
+  const existingExcluded = [...deliverables, ...features, ...informalFeatures].filter((item) => item.label === 'EXCLUDED');
+  const outOfScope = extractOutOfScope(maskedCore, existingExcluded);
 
   const coreFindings = [
     ...deliverables,
@@ -1532,6 +1697,7 @@ function classifyRequest(text) {
     ...informalDeadlines,
     ...informalBudgets,
     ...style,
+    ...outOfScope,
   ].map((item) => remapFinding(item, zw, text));
 
   const allFindings = [

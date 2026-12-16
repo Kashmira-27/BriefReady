@@ -30,9 +30,18 @@ const VAGUE_OR_HEDGED_TEXT_RE = /\b(?:maybe|perhaps|possibly|probably|might|not\
 const DEVANAGARI_VAGUE_TEXT_RE = /(?:शायद|पता\s*नहीं|कदाचित|माहित\s*नाही|जल्दी|लवकर|मॉडर्न|आधुनिक|सुंदर|छान|ठरलेले\s*नाही|तय\s*नहीं)/u;
 const PAGE_NUMBER_WORDS_RE = /^(?:(?:about|total|around)\s+)?(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|एक|दो|तीन|चार|पांच|पाँच|पाच|छह|सहा|सात|आठ|नौ|नऊ|दस|दहा|\d+[०-९]*|[०-९]+)(?:\s*(?:-|to)\s*(?:\d+|[०-९]+))?(?:\s*\+?\s*(?:pages?|पेज|पृष्ठ|पाने|पानांची|पानांचे))?$/iu;
 
-function parseAmount(value) {
+const CURRENCY_FORMATS = {
+  INR: { symbol: '₹', locale: 'en-IN' },
+  USD: { symbol: '$', locale: 'en-US' },
+  EUR: { symbol: '€', locale: 'en-US' },
+  GBP: { symbol: '£', locale: 'en-US' },
+};
+
+function parseAmount(value, currency = 'INR') {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || value > MAX_AMOUNT) return null;
-  return `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(value)}`;
+  const spec = CURRENCY_FORMATS[currency];
+  if (!spec) return null;
+  return `${spec.symbol}${new Intl.NumberFormat(spec.locale, { maximumFractionDigits: 2 }).format(value)}`;
 }
 
 function validFutureDate(value, now = new Date()) {
@@ -123,8 +132,13 @@ function validateAnswer(answer, availableFields) {
     return { field, type, value, label: 'CONFIRMED', text: value };
   }
   if (type === 'amount') {
-    const amount = parseAmount(value);
-    if (!amount) throw ERROR('INVALID_AMOUNT', `Amount answers must be a positive number up to ${MAX_AMOUNT.toLocaleString('en-US')} in Indian rupees.`);
+    const rawCurrency = answer.currency === undefined ? 'INR' : answer.currency;
+    if (typeof rawCurrency !== 'string' || !CURRENCY_FORMATS[rawCurrency.trim().toUpperCase()]) {
+      throw ERROR('INVALID_AMOUNT', 'Currency must be INR, USD, EUR, or GBP.');
+    }
+    const currency = rawCurrency.trim().toUpperCase();
+    const amount = parseAmount(value, currency);
+    if (!amount) throw ERROR('INVALID_AMOUNT', `Amount answers must be a positive number up to ${MAX_AMOUNT.toLocaleString('en-US')}.`);
     return { field, type, value, label: 'CONFIRMED', text: amount };
   }
   if (typeof value !== 'string' || !value.trim()) throw ERROR('INVALID_TEXT_ANSWER', 'Text answers must contain non-empty text.');
