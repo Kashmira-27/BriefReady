@@ -9,6 +9,8 @@
     { "phrase": "मोबाइल अॅप हवे", "field": "deliverable", "label": "CONFIRMED", "category": "deliverable", "text": "मोबाइल अॅप", "question": "मोबाइल अॅपमध्ये कोणती कामे असावीत?" },
     { "phrase": "लोगो हवा", "field": "deliverable", "label": "CONFIRMED", "category": "deliverable", "text": "लोगो", "question": "लोगोवर कोणते नाव आणि शैली हवी?" },
     { "phrase": "संपर्क फॉर्म", "field": "features", "label": "CONFIRMED", "category": "feature", "text": "संपर्क फॉर्म" },
+    { "phrase": "कॉन्टॅक्ट फॉर्म", "field": "features", "label": "CONFIRMED", "category": "feature", "text": "कॉन्टॅक्ट फॉर्म" },
+    { "phrase": "कॉन्टैक्ट फॉर्म", "field": "features", "label": "CONFIRMED", "category": "feature", "text": "कॉन्टैक्ट फॉर्म" },
     { "phrase": "ऑर्डर फॉर्म", "field": "features", "label": "CONFIRMED", "category": "feature", "text": "ऑर्डर फॉर्म" },
     { "phrase": "ब्लॉग", "field": "features", "label": "CONFIRMED", "category": "feature", "text": "ब्लॉग" },
     { "phrase": "ब्लॉगही", "field": "features", "label": "CONFIRMED", "category": "feature", "text": "ब्लॉग" },

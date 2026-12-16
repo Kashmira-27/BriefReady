@@ -8,6 +8,8 @@
     { "phrase": "मोबाइल ऐप चाहिए", "field": "deliverable", "label": "CONFIRMED", "category": "deliverable", "text": "मोबाइल ऐप", "question": "मोबाइल ऐप में क्या शामिल होना चाहिए?" },
     { "phrase": "लोगो चाहिए", "field": "deliverable", "label": "CONFIRMED", "category": "deliverable", "text": "लोगो", "question": "लोगो पर कौन सा नाम और शैली होनी चाहिए?" },
     { "phrase": "संपर्क फॉर्म", "field": "features", "label": "CONFIRMED", "category": "feature", "text": "संपर्क फॉर्म" },
+    { "phrase": "कॉन्टैक्ट फॉर्म", "field": "features", "label": "CONFIRMED", "category": "feature", "text": "कॉन्टैक्ट फॉर्म" },
+    { "phrase": "कांटेक्ट फॉर्म", "field": "features", "label": "CONFIRMED", "category": "feature", "text": "कांटेक्ट फॉर्म" },
     { "phrase": "ऑर्डर फॉर्म", "field": "features", "label": "CONFIRMED", "category": "feature", "text": "ऑर्डर फॉर्म" },
     { "phrase": "ब्लॉग", "field": "features", "label": "CONFIRMED", "category": "feature", "text": "ब्लॉग" },
     { "phrase": "लॉगिन", "field": "features", "label": "CONFIRMED", "category": "feature", "text": "लॉगिन" },
