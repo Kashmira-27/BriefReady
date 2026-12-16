@@ -250,10 +250,11 @@ function isNegatedBefore(text, start) {
     text.lastIndexOf(',', start - 1) + 1
   );
   const prefix = text.slice(Math.max(clauseStart, start - 50), start);
-  if (/\b(?:not|no|never|without|bina|don'?t\s+(?:need|want|include|have)|do\s+not\s+(?:need|want|include|have)|doesn'?t\s+(?:need|want|include)|does\s+not\s+(?:need|want|include)|won'?t\s+(?:need|want|include)|can'?t\s+(?:afford|do|spend)|cannot\s+(?:afford|do|spend)|instead\s+of|rather\s+than|skip|exclude|excluding|except)\s+(?:a|an|the|any|ek)?\s*$/i.test(prefix)) {
+  const negVerb = '(?:need|want|require|include|have|add|build|create|make|put|support|allow|enable|use|keep|show|offer|implement)';
+  if (new RegExp(`\\b(?:not|no|never|without|bina|don'?t\\s+${negVerb}|do\\s+not\\s+${negVerb}|doesn'?t\\s+${negVerb}|does\\s+not\\s+${negVerb}|won'?t\\s+${negVerb}|will\\s+not\\s+${negVerb}|shouldn'?t\\s+${negVerb}|should\\s+not\\s+${negVerb}|mustn'?t\\s+${negVerb}|must\\s+not\\s+${negVerb}|can'?t\\s+(?:afford|do|spend)|cannot\\s+(?:afford|do|spend)|instead\\s+of|rather\\s+than|skip|exclude|excluding|except)\\s+(?:a|an|the|any|ek)?\\s*$`, 'i').test(prefix)) {
     return true;
   }
-  if (/\b(?:without|bina|no|not|don'?t\s+(?:need|want)|do\s+not\s+(?:need|want)|exclude|excluding|skip)\b[^.!?\n,;]*(?:\bor\b|\band\b)\s+(?:a|an|the|any)?\s*$/i.test(prefix)) {
+  if (new RegExp(`\\b(?:without|bina|no|not|don'?t\\s+${negVerb}|do\\s+not\\s+${negVerb}|doesn'?t\\s+${negVerb}|does\\s+not\\s+${negVerb}|shouldn'?t\\s+${negVerb}|should\\s+not\\s+${negVerb}|exclude|excluding|skip)\\b[^.!?\\n,;]*(?:\\bor\\b|\\band\\b)\\s+(?:a|an|the|any)?\\s*$`, 'i').test(prefix)) {
     return true;
   }
   return false;
@@ -320,7 +321,7 @@ function excludedFinding(text, start, end, category, field) {
     text.lastIndexOf('\n', start - 1)
   ) + 1;
   const prefix = text.slice(clauseStart, start);
-  const negatorRe = /\b(?:no|without|bina|not|never|exclude(?:d)?|skip|don't|do\s+not|doesn't|does\s+not|didn't|did\s+not|won't|will\s+not|can't|cannot)\b(?:\s+(?:need|want|require|include))?\b/gi;
+  const negatorRe = /\b(?:no|without|bina|not|never|exclude(?:d|s)?|skip|don't|do\s+not|doesn't|does\s+not|didn't|did\s+not|won't|will\s+not|shouldn't|should\s+not|mustn't|must\s+not|can't|cannot)\b(?:\s+(?:need|want|require|include|have|add|build|create|make|put|support|allow|enable|use|keep|show|offer|implement))?\b/gi;
   let negator;
   let found;
   while ((found = negatorRe.exec(prefix)) !== null) negator = found;
@@ -371,6 +372,9 @@ function detectType(text, contentSpans = []) {
   const nonWebPrimaryRe = /\b(?:mobile\s+app(?:lication)?|android\s+app(?:lication)?|ios\s+app(?:lication)?|flutter\s+app|desktop\s+app(?:lication)?|chatbot|whatsapp\s+bot|telegram\s+bot|bot|python\s+script|script|scraper|chrome\s+extension|browser\s+extension|api|brochure|poster|flyer|banner|video|animation)\b/gi;
   let hasNonWebPrimary = false;
   for (const m of findAll(normalized, nonWebPrimaryRe)) {
+    if (/^api$/i.test(m.quote) && /^\s+(?:keys?|tokens?|secrets?|credentials?|limits?|quotas?|errors?)\b/i.test(normalized.slice(m.end))) {
+      continue;
+    }
     if (!isNegatedFeature(normalized, m.start, m.end)) {
       hasNonWebPrimary = true;
       break;
@@ -472,6 +476,9 @@ function extractDeliverable(text, type, contentSpans = [], rawSource = text) {
   // 4. Standalone deliverable nouns ("website", "site", "logo", "landing page", "dashboard", "mobile app", etc.)
   const standaloneNounRe = new RegExp(`\\b${DELIVERABLE_NOUN_GROUP}\\b`, 'gi');
   for (const m of findAll(normalized, standaloneNounRe)) {
+    if (/^api$/i.test(m.quote) && /^\s+(?:keys?|tokens?|secrets?|credentials?|limits?|quotas?|errors?)\b/i.test(normalized.slice(m.end))) {
+      continue;
+    }
     if (isNegatedFeature(normalized, m.start, m.end)) {
       const excluded = excludedFinding(rawSource, m.start, m.end, 'deliverable', 'deliverable');
       if (excluded && !overlapsAny(findings, excluded.start, excluded.end)) findings.push(excluded);
@@ -714,7 +721,25 @@ function extractFeatures(text, reservedSpans = []) {
       if (isAbsenceStatement(normalized, m.start, m.end)) continue;
       if (isNegatedFeature(normalized, m.start, m.end)) {
         const excluded = excludedFinding(text, m.start, m.end, 'feature', 'features');
-        if (excluded && !findings.some((item) => item.label === 'EXCLUDED' && overlapsAny([item], excluded.start, excluded.end))) findings.push(excluded);
+        if (excluded) {
+          const existing = findings.find((item) => item.label === 'EXCLUDED' && overlapsAny([item], excluded.start, excluded.end));
+          if (!existing) {
+            findings.push(excluded);
+          } else {
+            const parts = existing.text.split(/,\s*/).map((s) => s.trim()).filter(Boolean);
+            if (!parts.some((p) => p.toLowerCase() === excluded.text.toLowerCase())) {
+              parts.push(excluded.text);
+              existing.text = parts.join(', ');
+            }
+            const nextStart = Math.min(existing.start, excluded.start);
+            const nextEnd = Math.max(existing.end, excluded.end);
+            if (nextStart !== existing.start || nextEnd !== existing.end) {
+              existing.start = nextStart;
+              existing.end = nextEnd;
+              existing.quote = text.slice(nextStart, nextEnd);
+            }
+          }
+        }
         continue;
       }
       if (overlapsAny(findings, m.start, m.end)) continue;
@@ -832,7 +857,25 @@ function extractInformalFeatures(text, existingFeatures = []) {
     for (const m of findAll(normalized, re)) {
       if (isNegatedFeature(normalized, m.start, m.end)) {
         const excluded = excludedFinding(text, m.start, m.end, 'feature', 'features');
-        if (excluded && !findings.some((item) => item.label === 'EXCLUDED' && overlapsAny([item], excluded.start, excluded.end))) findings.push(excluded);
+        if (excluded) {
+          const existing = findings.find((item) => item.label === 'EXCLUDED' && overlapsAny([item], excluded.start, excluded.end));
+          if (!existing) {
+            findings.push(excluded);
+          } else {
+            const parts = existing.text.split(/,\s*/).map((s) => s.trim()).filter(Boolean);
+            if (!parts.some((p) => p.toLowerCase() === excluded.text.toLowerCase())) {
+              parts.push(excluded.text);
+              existing.text = parts.join(', ');
+            }
+            const nextStart = Math.min(existing.start, excluded.start);
+            const nextEnd = Math.max(existing.end, excluded.end);
+            if (nextStart !== existing.start || nextEnd !== existing.end) {
+              existing.start = nextStart;
+              existing.end = nextEnd;
+              existing.quote = text.slice(nextStart, nextEnd);
+            }
+          }
+        }
         continue;
       }
       const exactQuote = text.slice(m.start, m.end);
