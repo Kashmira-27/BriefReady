@@ -291,7 +291,7 @@ export default function App() {
   const checklist = result?.checklist;
   const ai = result?.ai;
   const aiSuggestions = Array.isArray(ai?.suggestions) ? ai.suggestions : [];
-  const showAiCard = Boolean(reviewUsedAi || (ai && ai.used) || aiSuggestions.length > 0);
+  const showAiCard = Boolean((ai && (ai.used || (ai.status && ai.status !== 'off'))) || aiSuggestions.length > 0);
 
   const briefValue = (key) => briefEdits[key] !== undefined ? briefEdits[key] : brief?.[key];
 
@@ -445,7 +445,7 @@ export default function App() {
                   onClearClientAnswers={handleClearClientAnswers}
                   onLinkCreated={handleLinkCreated}
                 />
-                {trustPanel && <TrustPanel trustPanel={trustPanel} ai={ai} />}
+                {trustPanel && <TrustPanel trustPanel={trustPanel} verifiedQuotesList={result.verifiedQuotes} ai={ai} />}
               </div>
             </>
           )}

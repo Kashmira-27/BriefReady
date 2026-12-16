@@ -4,6 +4,7 @@ import { aiStatusMessage, findQuoteOffset } from '../lib/aiView.js';
 export default function AiSuggestions({ ai, originalText, selected, onSelect }) {
   const suggestions = ai && Array.isArray(ai.suggestions) ? ai.suggestions : [];
   const statusMessage = aiStatusMessage(ai);
+  if (!statusMessage && suggestions.length === 0) return null;
 
   const handleKeyDown = (event, suggestion, offset) => {
     if (event.key === 'Enter' || event.key === ' ') {

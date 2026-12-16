@@ -1,8 +1,11 @@
 import React from 'react';
 
-export default function TrustPanel({ trustPanel, ai }) {
+export default function TrustPanel({ trustPanel, verifiedQuotesList, ai }) {
   if (!trustPanel) return null;
   const { confirmedFields, unclearFields, missingFields, verifiedQuotes, rejectedQuotes, totalExtractedFindings, excludedItems = 0 } = trustPanel;
+  const textQuotesCount = Array.isArray(verifiedQuotesList)
+    ? verifiedQuotesList.filter((item) => item && item.source !== 'client' && typeof item.start === 'number').length
+    : verifiedQuotes;
   const aiKept = ai && Array.isArray(ai.suggestions) ? ai.suggestions.length : 0;
   const aiSetAside = ai && typeof ai.setAside === 'number' ? ai.setAside : 0;
 
@@ -15,7 +18,7 @@ export default function TrustPanel({ trustPanel, ai }) {
           <div className="caption">Client points found</div>
         </div>
         <div className="stat">
-          <div className="value">{verifiedQuotes}</div>
+          <div className="value">{textQuotesCount}</div>
           <div className="caption">Quotes found in your text</div>
         </div>
         <div className="stat">
