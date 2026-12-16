@@ -100,7 +100,8 @@ Latest measured count: **91 passed, 0 failed, 0 skipped**.
 
 ## Live link
 
-(add live link)
+Frontend (Vercel): https://brief-ready-ns5a.vercel.app/?utm_source=chatgpt.com
+Backend (Render): https://briefready-backend-kc5t.onrender.com?utm_source=chatgpt.com
 
 ## Known limitations
 
